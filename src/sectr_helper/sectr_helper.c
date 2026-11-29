@@ -34,6 +34,16 @@ const drive_mt *find_drive(const Vec *vec, const char *wanted) {
     return NULL;
 }
 
+const drive_mt *find_mounted(const Vec *vec, const drive_mt *target) {
+    const drive_mt *drives = vec->data;
+
+    for (uint32_t i = 0; i < vec->element_count; ++i) {
+        const drive_mt *drive = &drives[i];
+        const bool belongs = drive == target || strcmp(drive->parent, target->name) == 0;
+        if (belongs && drive->mountpoint[0] != '\0') return drive;
+    }
+    return NULL;
+}
 
 bool clear_logs(void) {
     if (unlikely(!globals.log_path.fd)) {

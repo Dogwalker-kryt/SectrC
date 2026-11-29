@@ -131,17 +131,6 @@ static bool check_sector_sizes(const fd_t *disks, const char *src_path, const ch
 }
 
 
-static const drive_mt *find_mounted(const Vec *vec, const drive_mt *target) {
-    const drive_mt *drives = vec->data;
-
-    for (uint32_t i = 0; i < vec->element_count; ++i) {
-        const drive_mt *drive = &drives[i];
-        const bool belongs = drive == target || strcmp(drive->parent, target->name) == 0;
-        if (belongs && drive->mountpoint[0] != '\0') return drive;
-    }
-    return NULL;
-}
-
 static const drive_mt *find_named(const Vec *vec, const char *disk_name, const char *role) {
     char wanted[DEVICE_NAME_SIZE];
     if (!device_basename(disk_name, wanted, sizeof(wanted))) {

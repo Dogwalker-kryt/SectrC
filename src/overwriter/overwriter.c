@@ -156,17 +156,6 @@ static bool om_perform_zeroout(int32_t fd, uint64_t size) {
     return true;
 }
 
-static const drive_mt *find_mounted(const Vec *vec, const drive_mt *target) {
-    const drive_mt *drives = vec->data;
-
-    for (uint32_t i = 0; i < vec->element_count; ++i) {
-        const drive_mt *drive = &drives[i];
-        const bool belongs = drive == target || strcmp(drive->parent, target->name) == 0;
-        if (belongs && drive->mountpoint[0] != '\0') return drive;
-    }
-    return NULL;
-}
-
 static bool erase(int32_t fd, uint64_t size, const char *queue_disk_name, const char **method) {
     support_t support;
     check_support(queue_disk_name, &support);
