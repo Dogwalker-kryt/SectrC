@@ -194,6 +194,23 @@ static bool find_pair(const Vec *vec, const char *disk_src, const char *disk_des
 }
 
 
+static uint8_t verify_disks(fd_t src, fd_t dest, uint64_t size, uint64_t *bad_at) {
+    if ((ioctl(src, BLKFLSBUF) || ioctl(dest, BLKFLSBUF)) != 0) return 2;
+
+    static char a[CLONE_BUFFER_SIZE], b[CLONE_BUFFER_SIZE];
+
+    for (uint64_t pos = 0; pos < size;) {
+        const size_t n = (size_t)MIN((uint64_t)sizeof(a), size - pos);
+        if (pread(src, a, n, (off_t)pos) != (ssize_t)n || pread(dest, b, n, (off_t)pos) != (ssize_t)n) { *bad_at = pos; return 3; }
+        if (memcmp(a, b, n) != 0) { *bad_at = pos; return 1; }
+        pos += n;
+    }
+
+    return 0;
+}
+
+
+
 
 #define CLONE_SYNC_CHUNK (uint64_t)(64 * 1024 * 1024)
 #define PROGRESS_INTERVAL 0.25
@@ -336,6 +353,21 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
 
     snprintf(log_msg, sizeof(log_msg), "Cloned %s to %s (%" PRIu64 " bytes)", src->name, dest->name, src_size);
     LOG_INFO(log_msg);
+
+    uint64_t bad_at = 0;
+    const uint8_t verification = verify_disks(disks_array[CLONE_SRC_IDX], disks_array[CLONE_DEST_IDX], src_size, &bad_at);
+
+    if (verification == 2) {
+        ERR(ERRC_IOError, NULL, "Failed to clear disk buffers");
+        goto _exit_failure;
+    } else if (verification == 1) {
+        ERR(ERRC_IOError, NULL, "Verification of similarity of the cloned data failed at byte %" PRIu64, bad_at);
+        goto _exit_failure;
+    } else if (verification == 3) {
+        ERR(ERRC_IOError, NULL, "Failed to read the disks for verification at byte %" PRIu64 ": %s", bad_at, strerror(errno));
+        goto _exit_failure;
+    }
+    
     cl_print_done(src->name, dest->name, src_size, dest_size, seconds, replug_hint);
     goto _exit_success;
 
