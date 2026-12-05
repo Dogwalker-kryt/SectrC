@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include "disk_data.h"
 #include "../Debug/sectr_err.h"
 #include <blkid/blkid.h>
@@ -5,6 +6,9 @@
 #include <errno.h>
 #include <limits.h>
 #include <mntent.h>
+#include <sys/ioctl.h>
+#include <linux/fs.h>
+#include <fcntl.h>
 
 const char *scsi_device_type_name(const char *disk_name, uint8_t type) {
     switch (type) {
@@ -222,4 +226,31 @@ Vec *get_physical_disk_info(Vec *vec) {
     udev_enumerate_unref(enumerate);
     udev_unref(udev);
     return vec;
+}
+
+
+int32_t get_disk_size(fd_t fd, uint64_t *size) {
+    return ioctl(fd, BLKGETSIZE64, size);
+}
+
+int32_t get_sector_size(fd_t fd, uint32_t *size) {
+    return ioctl(fd, BLKSSZGET, size);
+}
+
+
+static int32_t open_drive(const char *disk_name, uint8_t type_to_open) {
+    volatile fd_t disk = 0;
+
+    if (type_to_open == DISK_READONLY) {
+        disk = (fd_t)open(disk_name, O_RDONLY | O_EXCL | O_CLOEXEC);
+    } else if (type_to_open == DISK_WRITE) {
+        disk = (fd_t)open(disk_name, O_RDWR | O_EXCL | O_CLOEXEC);
+    }
+
+    if (disk >= 0) return disk;
+
+    if (errno == EACCES || errno == EPERM) ERR(ERRC_PermissionDenied, NULL, "Cannot open %s, run it with sudo", disk_name);
+    else if (errno == EBUSY) ERR(ERRC_DeviceBusy, NULL, "%s is in use (mounted, swap, LVM or RAID)", disk_name);
+    else ERR(ERRC_IOError, "Failed to open drive", "%s: %s", disk_name, strerror(errno));
+    return -1;
 }

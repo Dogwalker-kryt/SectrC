@@ -21,33 +21,6 @@
 
 #define CLONE_BUFFER_SIZE (uint64_t)(4 * 1024 * 1024)
 
-static int32_t get_disk_size(fd_t fd, uint64_t *size) {
-    return ioctl(fd, BLKGETSIZE64, size);
-}
-
-static int32_t get_sector_size(fd_t fd, uint32_t *size) {
-    return ioctl(fd, BLKSSZGET, size);
-}
-
-#define CLONE_READONLY 0
-#define CLONE_WRITE 1
-
-static int32_t open_drive(const char *disk_name, uint8_t type_to_open) {
-    volatile fd_t disk = 0;
-
-    if (type_to_open == CLONE_READONLY) {
-        disk = (fd_t)open(disk_name, O_RDONLY | O_EXCL | O_CLOEXEC);
-    } else if (type_to_open == CLONE_WRITE) {
-        disk = (fd_t)open(disk_name, O_RDWR | O_EXCL | O_CLOEXEC);
-    }
-
-    if (disk >= 0) return disk;
-
-    if (errno == EACCES || errno == EPERM) ERR(ERRC_PermissionDenied, NULL, "Cannot open %s for cloning, run it with sudo", disk_name);
-    else if (errno == EBUSY) ERR(ERRC_DeviceBusy, NULL, "%s is in use (mounted, swap, LVM or RAID)", disk_name);
-    else ERR(ERRC_IOError, "Failed to open drive for cloning", "%s: %s", disk_name, strerror(errno));
-    return -1;
-}
 
 #define CLONE_SRC_IDX 0
 #define CLONE_DEST_IDX 1
@@ -64,7 +37,7 @@ static fd_t *open_disks(const char *__src, const char *__dest) {
         return NULL;
     }
 
-    const fd_t src = open_drive(__src, CLONE_READONLY);
+    const fd_t src = open_drive(__src, DISK_READONLY);
     if (src < 0) {
         free(disks_arr);
         return NULL;
@@ -72,7 +45,7 @@ static fd_t *open_disks(const char *__src, const char *__dest) {
 
     disks_arr[CLONE_SRC_IDX] = src;
 
-    const fd_t dest = open_drive(__dest, CLONE_WRITE);
+    const fd_t dest = open_drive(__dest, DISK_WRITE);
     if (dest < 0) {
         close(src);
         free(disks_arr);

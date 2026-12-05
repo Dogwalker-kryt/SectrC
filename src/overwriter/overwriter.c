@@ -28,18 +28,6 @@ typedef enum {
     OM_FAILED,
 } om_result_t;
 
-
-static int32_t open_drive(const char *disk_name) {
-    // O_EXCL on a block device fails with EBUSY while it (or a partition of it) is mounted, swap, LVM or RAID
-    const int32_t disk = open(disk_name, O_RDWR | O_EXCL | O_CLOEXEC);
-    if (disk >= 0) return disk;
-
-    if (errno == EACCES || errno == EPERM) ERR(ERRC_PermissionDenied, NULL, "Cannot open %s for writing, run it with sudo", disk_name);
-    else if (errno == EBUSY) ERR(ERRC_DeviceBusy, NULL, "%s is in use (mounted, swap, LVM or RAID)", disk_name);
-    else ERR(ERRC_IOError, "Failed to open drive for overwriting", "%s: %s", disk_name, strerror(errno));
-    return -1;
-}
-
 static void close_drive(int32_t disk) {
     close(disk);
 }
@@ -222,7 +210,7 @@ bool disk_overwrite(const char *disk_name) {
         return false;
     }
 
-    const int32_t fd = open_drive(device_path);
+    const int32_t fd = open_drive(device_path, DISK_WRITE);
     if (fd < 0) {
         vec_free(&vec);
         ERR(ERRC_IOError, NULL, "Failed to open %s, for overwriting", disk_name);
@@ -237,7 +225,7 @@ bool disk_overwrite(const char *disk_name) {
         vec_free(&vec);
         return false;
     }
-    if (ioctl(fd, BLKGETSIZE64, &size) != 0 || size == 0) {
+    if (get_disk_size(fd, &size) != 0 || size == 0) {
         ERR(ERRC_IOError, "Failed to get drive size for overwriting", "%s: %s", device_path, size == 0 ? "size is 0" : strerror(errno));
         close_drive(fd);
         vec_free(&vec);
