@@ -17,8 +17,6 @@ extern globals_t globals;
 
 void globals_set_ptr_fd(FILE **dest, FILE *src);
 
-char *build_path_beside_exe(const char *suffix);
-
 char *build_state_path(const char *file);
 
 char *build_config_path(const char *file);
@@ -37,8 +35,6 @@ __always_inline void set_globals(void) {
 } 
 
 void free_globals(void);
-
-bool set_bsc_true(const char *value, void *context);
 
 bool set_nolog_true(const char *value, void *context);
 

@@ -124,6 +124,8 @@ make sectrc     # builds ./sectrc
 | `make debug` | Debug build with symbols, `-O0` → `./ox_debug` |
 | `make run` / `make run_debug` | Build, then run |
 | `make version` | Print the version that will be built into the binary |
+| `make test` | Build everything with ASan + UBSan and run all tests (fake drives only, needs no root) |
+| `make test-bugs` | Check the known bugs; it fails until they are fixed |
 | `make clean` | Delete all build output |
 
 ## Usage
@@ -287,11 +289,11 @@ src/
 ├── Debug/            # error codes, ERR()/PERR() and the logger
 ├── vector/           # generic growable array
 ├── read_sys_fs/      # /sys file helpers
-├── path/             # executable-relative paths
+├── path/             # path_t (path + open file)
 ├── spinner/          # threaded "Running..." spinner
 ├── cmd_exec/         # running external commands
-├── updater/          # updater (work in progress)
 └── sectr_helper/     # log view/clear and misc helpers
+tests/                # make test: one program per module, fake drives, cli_test.sh
 docs/images/          # README pictures
 scripts/screenshots/  # generates the README pictures
 scripts/next-version.sh
@@ -302,7 +304,7 @@ scripts/next-version.sh
 
 - Follow [CODE_RULES.md](CODE_RULES.md).
 - Use [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `refactor:`, `docs:`, …) so the version bumps correctly.
-- Make sure `make` builds without errors before you push. CI checks every push and pull request.
+- Make sure `make` builds without errors and `make test` passes before you push. CI checks the build on every push and pull request.
 
 ## Relationship to Sectr-ctl
 

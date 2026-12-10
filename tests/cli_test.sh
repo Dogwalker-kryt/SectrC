@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Runs the real program with its own HOME, so your log and config are never touched.
+# Destructive options only get device names that do not exist, so nothing is written even as root.
+#
+#   tests/cli_test.sh <path to the sectrc binary>
+set -u
+
+BIN=$(realpath "$1")
+WORK=$(mktemp -d /tmp/sectrc-cli-XXXXXX)
+CONFIG="$WORK/home/.config/sectrc/config.conf"
+LOG="$WORK/state/sectrc/log.txt"
+NAME=sectrc-test-nonexistent
+
+export HOME="$WORK/home" XDG_STATE_HOME="$WORK/state" NO_COLOR=1
+mkdir -p "$(dirname "$CONFIG")"
+printf 'no_log=false\n' > "$CONFIG"
+
+passed=0
+failed=0
+
+expect() {
+    local want_exit=$1 want_text=$2
+    shift 2
+    local out code
+    out=$("$BIN" "$@" 2>&1)
+    code=$?
+    if [[ $code -eq $want_exit && $out == *"$want_text"* ]]; then
+        passed=$((passed + 1))
+    else
+        failed=$((failed + 1))
+        printf '    FAIL  ox %s: exit %s (expected %s), wanted "%s" in:\n%s\n' "$*" "$code" "$want_exit" "$want_text" "$(sed 's/^/          /' <<< "$out")"
+    fi
+}
+
+expect 0 "SectrC" -v
+expect 0 "OPTIONS" -h
+expect 0 "USAGE"
+expect 0 "" -l
+expect 1 "Unknown option: '-q'" -q
+expect 1 "cannot be empty" --list=
+expect 1 "does not take a value" --version=1
+expect 1 "Missing value for option: '-fp'" -fp
+expect 1 "non-negative line count" -vl abc
+expect 1 "Expected <source>:<target>" -cp sda
+expect 1 "Expected <source>:<target>" -mnt :x
+expect 1 "No disk or partition matched '$NAME'" -l "$NAME"
+expect 1 "No disk or partition named '$NAME'" -i "$NAME"
+expect 1 "$NAME" -fp "$NAME"
+expect 1 "" -ow "$NAME"
+expect 1 "" -cp "$NAME:$NAME-2"
+expect 1 "" -hl "$NAME"
+expect 1 "" -mnt "$NAME:$WORK/mnt"
+expect 1 "" -umnt "$WORK/not-mounted"
+
+expect 0 "No disk or partition matched '$NAME'" -vl
+expect 0 "Log cleared" -cl
+expect 0 "The log is empty" -vl
+expect 1 "logging is turned off" -sa -vl
+
+printf 'no_log=true\n' > "$CONFIG"
+expect 1 "logging is turned off" -vl
+
+rm -f "$CONFIG" "$LOG"
+rmdir "$WORK/home/.config/sectrc" "$WORK/home/.config" "$WORK/home" "$WORK/state/sectrc" "$WORK/state" "$WORK" 2>/dev/null
+
+printf '  %-14s %4d checks   %s\n' "cli" "$((passed + failed))" "$([[ $failed -eq 0 ]] && echo ok || echo FAILED)"
+[[ $failed -eq 0 ]]

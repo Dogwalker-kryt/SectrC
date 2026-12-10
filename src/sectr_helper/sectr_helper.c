@@ -3,10 +3,6 @@
 #include "../ui/ui.h"
 #include <inttypes.h>
 
-int32_t ul_to_str(char *buff, size_t buff_size, uint64_t d) {
-    return snprintf(buff, buff_size, "%" PRIu64, d);
-}
-
 char *device_basename(const char *device_name, char *buf, size_t buf_size) {
     buf[0] = '\0';
 
@@ -136,20 +132,4 @@ bool view_logs(size_t lines_to_count) {
         return false;
     }
     return true;
-}
-
-
-char *convert_to_GiB(size_t bytes) {
-    char buffer[32];
-    double gibibytes = (double)bytes / (1024.0 * 1024.0 * 1024.0);
-
-    snprintf(buffer, sizeof(buffer), "%.2f GiB", gibibytes);
-
-    return strdup(buffer);
-}
-
-
-char *llu_to_str(__llu value, char *buffer, size_t size) {
-    int n = snprintf(buffer, size, "%llu", value);
-    return n >= 0 && (size_t)n < size ? buffer : NULL;
 }

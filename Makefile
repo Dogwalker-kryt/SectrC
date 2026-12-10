@@ -61,7 +61,7 @@ version:
 
 FORCE:
 
-.PHONY: all debug clean run run_debug version FORCE
+.PHONY: all debug clean run run_debug version test test-bugs FORCE
 
 # Debug build
 $(DEBUG_BUILD_DIR)/%.o: $(SRC_DIR)/%.c
@@ -71,9 +71,47 @@ $(DEBUG_BUILD_DIR)/%.o: $(SRC_DIR)/%.c
 debug: $(patsubst $(SRC_DIR)/%.c,$(DEBUG_BUILD_DIR)/%.o,$(SRCS))
 	$(CC) $^ -o $(TARGET)_debug $(DEBUG_LDFLAGS)
 
+# Tests: all modules are built with ASan + UBSan into build_test/libsectrc.a.
+# Every tests/test_*.c becomes its own program. The --wrap flags let the tests
+# swap in fake drives, so no real disk is ever opened, mounted or written.
+# The alignment check is off while path_t and err_val_t are __packed.
+TEST_DIR := tests
+TEST_BUILD_DIR := build_test
+TEST_CFLAGS := -Wall -Wextra -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize=alignment -fno-sanitize-recover=all -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -pthread -MMD -MP
+TEST_LDFLAGS := -fsanitize=address,undefined -lcrypto -ludev -lblkid -pthread
+TEST_WRAPS := -Wl,--wrap=get_physical_disk_info,--wrap=open,--wrap=ioctl,--wrap=fstat,--wrap=mount,--wrap=umount
+TEST_LIB := $(TEST_BUILD_DIR)/libsectrc.a
+TEST_LIB_OBJS := $(patsubst $(SRC_DIR)/%.c,$(TEST_BUILD_DIR)/%.o,$(filter-out $(SRC_DIR)/main.c,$(SRCS)))
+TEST_BINS := $(patsubst $(TEST_DIR)/%.c,$(TEST_BUILD_DIR)/%,$(wildcard $(TEST_DIR)/test_*.c))
+
+$(TEST_BUILD_DIR)/%.o: $(SRC_DIR)/%.c
+	@mkdir -p $(@D)
+	$(CC) $(TEST_CFLAGS) -c $< -o $@
+
+$(TEST_LIB): $(TEST_LIB_OBJS)
+	ar rcs $@ $^
+
+$(TEST_BINS) $(TEST_BUILD_DIR)/known_bugs: $(TEST_BUILD_DIR)/%: $(TEST_DIR)/%.c $(TEST_LIB)
+	$(CC) $(TEST_CFLAGS) $< $(TEST_LIB) -o $@ $(TEST_LDFLAGS) $(TEST_WRAPS)
+
+$(TEST_BUILD_DIR)/$(TARGET): $(TEST_BUILD_DIR)/main.o $(TEST_LIB)
+	$(CC) $^ -o $@ $(TEST_LDFLAGS)
+
+test: $(TEST_BINS) $(TEST_BUILD_DIR)/$(TARGET)
+	@echo "Running tests"
+	@failed=0; for t in $(TEST_BINS); do ./$$t || failed=1; done; \
+	./$(TEST_DIR)/cli_test.sh ./$(TEST_BUILD_DIR)/$(TARGET) || failed=1; \
+	if [ $$failed = 0 ]; then echo "All tests passed"; else echo "Some tests FAILED"; fi; \
+	exit $$failed
+
+test-bugs: $(TEST_BUILD_DIR)/known_bugs
+	@./$(TEST_BUILD_DIR)/known_bugs
+
+-include $(shell find $(TEST_BUILD_DIR) -name '*.d' 2>/dev/null)
+
 # Clean build artifacts
 clean:
-	rm -rf $(BUILD_DIR) $(DEBUG_BUILD_DIR) $(TARGET) $(TARGET_SECTRC) $(TARGET)_debug
+	rm -rf $(BUILD_DIR) $(DEBUG_BUILD_DIR) $(TEST_BUILD_DIR) $(TARGET) $(TARGET_SECTRC) $(TARGET)_debug
 
 # Run the program
 run: all

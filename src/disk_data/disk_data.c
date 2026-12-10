@@ -101,19 +101,6 @@ bool get_mount_point(const char *disk_name, char *buffer, size_t buffer_size) {
     return get_x(disk_name, buffer, buffer_size, MOUNT_POINT);
 }
 
-bool get_FS(const char *disk_name, char *buffer, size_t buffer_size) {
-    if (unlikely(!disk_name || !buffer || buffer_size == 0)) {
-        ERR(ERRC_InvalidInput, "Invalid filesystem lookup arguments", "disk_name, buffer, and buffer_size are required");
-        return false;
-    }
-    buffer[0] = '\0';
-    blkid_probe probe = blkid_new_probe_from_filename(disk_name);
-    if (!probe) return false;
-    bool found = blkid_do_safeprobe(probe) == 0 && copy_blkid_value(probe, "TYPE", buffer, buffer_size);
-    blkid_free_probe(probe);
-    return found;
-}
-
 Vec *get_physical_disk_info(Vec *vec) {
     if (!vec || vec->element_size != sizeof(drive_mt)) {
         ERR(ERRC_InvalidInput, "Invalid physical-disk lookup arguments", "An initialized drive vector is required");
@@ -238,7 +225,7 @@ int32_t get_sector_size(fd_t fd, uint32_t *size) {
 }
 
 
-static int32_t open_drive(const char *disk_name, uint8_t type_to_open) {
+int32_t open_drive(const char *disk_name, uint8_t type_to_open) {
     volatile fd_t disk = 0;
 
     if (type_to_open == DISK_READONLY) {

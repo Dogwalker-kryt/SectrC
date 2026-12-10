@@ -14,32 +14,6 @@ void globals_set_ptr_fd(FILE **dest, FILE *src) {
     *dest = src;
 }
 
-char *build_path_beside_exe(const char *suffix) {
-    char *exe = elf_run_path();
-    if (!exe) return NULL;
-
-    char *slash = strrchr(exe, '/');
-    size_t dir_len = slash ? (size_t)(slash - exe) : 0;
-
-    char *path_buffer = (char*)malloc(PATH_MAX);
-    if (path_buffer == NULL) {
-        free(exe);
-        ERR(ERRC_AllocationFault, "failed to build path", "malloc() failed");
-        return NULL;
-    }
-
-    int n = snprintf(path_buffer, PATH_MAX, "%.*s%s", (int)dir_len, exe, suffix);
-    free(exe);
-
-    if (n < 0 || (size_t)n >= PATH_MAX) {
-        free(path_buffer);
-        ERR(ERRC_OutOfRange, "built path is too long", "%s", suffix);
-        return NULL;
-    }
-
-    return path_buffer;
-}
-
 static bool make_dirs(char *path) {
     for (char *p = path + 1; *p; ++p) {
         if (*p != '/') continue;
@@ -118,13 +92,6 @@ void free_globals(void) {
     free(globals.config_path.path);
 }
 
-
-bool set_bsc_true(const char *value, void *context) {
-    (void)value;
-    (void)context;
-    globals.bypass_security_code = true;
-    return true;
-}
 
 bool set_nolog_true(const char *value, void *context) {
     (void)value;

@@ -10,13 +10,6 @@ static void vprint_prompt(const char *fmt, va_list args) {
     fflush(stderr);
 }
 
-void print_prompt(const char *fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-    vprint_prompt(fmt, args);
-    va_end(args);
-}
-
 static char *trim(char *text) {
     while (isspace((unsigned char)*text)) ++text;
 

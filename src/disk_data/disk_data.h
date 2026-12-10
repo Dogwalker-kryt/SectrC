@@ -32,8 +32,6 @@ enum GET_X_INFO {
 
 bool get_mount_point(const char *disk_name, char *buffer, size_t buffer_size);
 
-bool get_FS(const char *disk_name, char *buffer, size_t buffer_size);
-
 Vec *get_physical_disk_info(Vec *vec);
 
 int32_t get_disk_size(fd_t fd, uint64_t *size);

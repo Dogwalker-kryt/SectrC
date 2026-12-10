@@ -39,6 +39,18 @@ typedef unsigned long __lu;
 
 #define unlikely(expr) __builtin_expect(!!(expr), 0)
 #define likely(expr)   __builtin_expect(!!(expr), 1)
+#define __prefetch_r(addr) __builtin_prefetch(addr, 0, 3)
+#define __prefetch_w(addr) __builtin_prefetch(addr, 1, 3)
+#define __prefetch_r0(addr) __builtin_prefetch(addr, 0, 0)
+#define __prefetch_w0(addr) __builtin_prefetch(addr, 1, 0)
+#define __prefetch_r1(addr) __builtin_prefetch(addr, 0, 1)
+#define __prefetch_w1(addr) __builtin_prefetch(addr, 1, 1)
+#define __prefetch_r2(addr) __builtin_prefetch(addr, 0, 2)
+#define __prefetch_w2(addr) __builtin_prefetch(addr, 1, 2)
+
+#define def_unreachable() __builtin_unreachable()   
+
+#define __packed __attribute__((packed))
 
 #define ARRAY_COUNT(arr) (sizeof(arr) / sizeof((arr)[0]))
 
