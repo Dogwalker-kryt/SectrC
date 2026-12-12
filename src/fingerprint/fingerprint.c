@@ -18,7 +18,7 @@ static bool create_metadata_string_of_disk(char *dest, size_t dest_size, const d
             (unsigned long long)metadata->size);
 
     if (written < 0 || (size_t)written >= dest_size) {
-        ERR(ERRC_ProcessFailure, "Failed to serialize disk metadata for fingerprinting", "Fingerprint metadata exceeded the buffer size");
+        ERR(ERRC_ProcessFailure, NULL, "Failed to serialize disk metadata for fingerprinting; Fingerprint metadata exceeded the buffer size");
         return false;
     }
 
@@ -27,7 +27,7 @@ static bool create_metadata_string_of_disk(char *dest, size_t dest_size, const d
 
 bool fingerprint_disk(const char *disk_name, char hash_hex[FINGERPRINT_SHA256_HEX_SIZE + 1]) {
     if (!disk_name || disk_name[0] == '\0' || !hash_hex) {
-        ERR(ERRC_InvalidInput, "Invalid disk fingerprint arguments", "A disk name and hash output buffer are required");
+        ERR(ERRC_InvalidInput, NULL, "Invalid disk fingerprint arguments, A disk name and hash output buffer are required");
         return false;
     }
 
@@ -64,7 +64,7 @@ bool fingerprint_disk(const char *disk_name, char hash_hex[FINGERPRINT_SHA256_HE
     }
 
     if (!metadata) {
-        ERR(ERRC_DeviceNotFound, "Disk not found for fingerprinting", "%s", disk_name);
+        ERR(ERRC_DeviceNotFound, NULL, "Disk not found for fingerprinting; %s", disk_name);
         vec_free(&vec);
         return false;
     }
@@ -77,7 +77,7 @@ bool fingerprint_disk(const char *disk_name, char hash_hex[FINGERPRINT_SHA256_HE
 
     unsigned char digest[SHA256_DIGEST_LENGTH];
     if (!SHA256((const unsigned char *)text, strlen(text), digest)) {
-        ERR(ERRC_ProcessFailure, "SHA-256 calculation failed", "%s", disk_name);
+        ERR(ERRC_ProcessFailure, NULL, "SHA-256 calculation failed; %s", disk_name);
         vec_free(&vec);
         return false;
     }

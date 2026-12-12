@@ -64,7 +64,7 @@ static om_result_t om_perform_secure_discard(int32_t fd, uint64_t size) {
     if (result == 0) return OM_DONE;
     if (error == EOPNOTSUPP) return OM_UNSUPPORTED;
 
-    ERR(ERRC_IOError, "Secure discard failed", "%s", strerror(error));
+    ERR(ERRC_IOError, NULL, "Secure discard failed; %s", strerror(error));
     return OM_FAILED;
 }
 
@@ -79,7 +79,7 @@ static om_result_t om_perform_discard(int32_t fd, uint64_t size) {
     if (result == 0) return OM_DONE;
     if (error == EOPNOTSUPP) return OM_UNSUPPORTED;
 
-    ERR(ERRC_IOError, "Discard failed", "%s", strerror(error));
+    ERR(ERRC_IOError, NULL, "Discard failed; %s", strerror(error));
     return OM_FAILED;
 }
 
@@ -100,7 +100,7 @@ static bool om_perform_zeroout(int32_t fd, uint64_t size) {
         if (result < 0 && errno == EINTR) continue;
         if (result <= 0) {
             putchar('\n');
-            ERR(ERRC_IOError, "Failed to write zeros to drive", "at byte %" PRIu64 ": %s", written, result < 0 ? strerror(errno) : "no space left");
+            ERR(ERRC_IOError, NULL, "Failed to write zeros to drive at byte %" PRIu64 ": %s", written, result < 0 ? strerror(errno) : "no space left");
             free(write_buffer);
             return false;
         }
@@ -110,7 +110,7 @@ static bool om_perform_zeroout(int32_t fd, uint64_t size) {
 
         if (started > flushed && sync_file_range(fd, (off_t)flushed, (off_t)(started - flushed), SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER) != 0) {
             putchar('\n');
-            ERR(ERRC_IOError, "Failed to write zeros to drive", "at byte %" PRIu64 ": %s", flushed, strerror(errno));
+            ERR(ERRC_IOError, NULL, "Failed to write zeros to drive at byte %" PRIu64 ": %s", flushed, strerror(errno));
             free(write_buffer);
             return false;
         }
@@ -118,7 +118,7 @@ static bool om_perform_zeroout(int32_t fd, uint64_t size) {
 
         if (sync_file_range(fd, (off_t)started, (off_t)(written - started), SYNC_FILE_RANGE_WRITE) != 0) {
             putchar('\n');
-            ERR(ERRC_IOError, "Failed to write zeros to drive", "at byte %" PRIu64 ": %s", started, strerror(errno));
+            ERR(ERRC_IOError, NULL, "Failed to write zeros to drive at byte %" PRIu64 ": %s", started, strerror(errno));
             free(write_buffer);
             return false;
         }
@@ -133,7 +133,7 @@ static bool om_perform_zeroout(int32_t fd, uint64_t size) {
 
     if (fsync(fd) != 0) {
         putchar('\n');
-        ERR(ERRC_IOError, "Failed to flush zeros to drive", "%s", strerror(errno));
+        ERR(ERRC_IOError, NULL, "Failed to flush zeros to drive; %s", strerror(errno));
         free(write_buffer);
         return false;
     }
@@ -197,7 +197,7 @@ bool disk_overwrite(const char *disk_name) {
 
     const drive_mt *mounted = find_mounted(&vec, target);
     if (mounted) {
-        ERR(ERRC_DeviceBusy, "Refusing to overwrite a mounted device", "%s is mounted at %s, unmount it first", mounted->name, mounted->mountpoint);
+        ERR(ERRC_DeviceBusy, NULL, "Refusing to overwrite a mounted device; %s is mounted at %s, unmount it first", mounted->name, mounted->mountpoint);
         vec_free(&vec);
         return false;
     }
@@ -226,7 +226,7 @@ bool disk_overwrite(const char *disk_name) {
         return false;
     }
     if (get_disk_size(fd, &size) != 0 || size == 0) {
-        ERR(ERRC_IOError, "Failed to get drive size for overwriting", "%s: %s", device_path, size == 0 ? "size is 0" : strerror(errno));
+        ERR(ERRC_IOError, NULL, "Failed to get drive size for overwriting; %s: %s", device_path, size == 0 ? "size is 0" : strerror(errno));
         close_drive(fd);
         vec_free(&vec);
         return false;

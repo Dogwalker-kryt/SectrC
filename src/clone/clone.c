@@ -71,17 +71,17 @@ static bool check_sizes(const char *src_path, uint64_t src_size, const char *des
     char src_str[16], dest_str[16];
     ui_format_size(src_size, src_str, sizeof(src_str));
     ui_format_size(dest_size, dest_str, sizeof(dest_str));
-    ERR(ERRC_OutOfRange, "Target drive is too small", "%s has %" PRIu64 " bytes (%s), %s only %" PRIu64 " bytes (%s)", src_path, src_size, src_str, dest_path, dest_size, dest_str);
+    ERR(ERRC_OutOfRange, NULL, "Target is to small; %s has %" PRIu64 " bytes (%s), %s only %" PRIu64 " bytes (%s)", src_path, src_size, src_str, dest_path, dest_size, dest_str);
     return false;
 }
 
 static bool get_sizes(const fd_t *disks, const char *src_path, const char *dest_path, uint64_t *src_size, uint64_t *dest_size) {
     if (get_disk_size(disks[CLONE_SRC_IDX], src_size) != 0) {
-        ERR(ERRC_IOError, "Failed to get drive size for cloning", "%s: %s", src_path, strerror(errno));
+        ERR(ERRC_IOError, NULL, "Failed to get drive size for cloning; %s: %s", src_path, strerror(errno));
         return false;
     }
     if (get_disk_size(disks[CLONE_DEST_IDX], dest_size) != 0) {
-        ERR(ERRC_IOError, "Failed to get drive size for cloning", "%s: %s", dest_path, strerror(errno));
+        ERR(ERRC_IOError, NULL, "Failed to get drive size for cloning; %s: %s", dest_path, strerror(errno));
         return false;
     }
     if (*src_size == 0) {
@@ -94,12 +94,12 @@ static bool get_sizes(const fd_t *disks, const char *src_path, const char *dest_
 static bool check_sector_sizes(const fd_t *disks, const char *src_path, const char *dest_path) {
     uint32_t src_sector = 0, dest_sector = 0;
     if (get_sector_size(disks[CLONE_SRC_IDX], &src_sector) != 0 || get_sector_size(disks[CLONE_DEST_IDX], &dest_sector) != 0) {
-        ERR(ERRC_IOError, "Failed to get sector size for cloning", "%s", strerror(errno));
+        ERR(ERRC_IOError, NULL, "Failed to get sector size for cloning; %s", strerror(errno));
         return false;
     }
     if (src_sector == dest_sector) return true;
 
-    ERR(ERRC_InvalidDevice, "Sector sizes don't match", "%s uses %" PRIu32 " byte sectors, %s uses %" PRIu32 ", the copied partition table would be broken", src_path, src_sector, dest_path, dest_sector);
+    ERR(ERRC_InvalidDevice, NULL, "Sector sizes don't match; %s uses %" PRIu32 " byte sectors, %s uses %" PRIu32 ", the copied partition table would be broken", src_path, src_sector, dest_path, dest_sector);
     return false;
 }
 
@@ -134,19 +134,19 @@ static bool find_pair(const Vec *vec, const char *disk_src, const char *disk_des
 
     const bool target_in_source = strcmp(target->parent, source->name) == 0;
     if (target_in_source || strcmp(source->parent, target->name) == 0) {
-        ERR(ERRC_InvalidInput, "Source and target overlap", "%s is a partition of %s", target_in_source ? target->name : source->name, target_in_source ? source->name : target->name);
+        ERR(ERRC_InvalidInput, NULL, "Source and target overlap; %s is a partition of %s", target_in_source ? target->name : source->name, target_in_source ? source->name : target->name);
         return false;
     }
 
     const drive_mt *mounted = find_mounted(vec, source);
     if (mounted) {
-        ERR(ERRC_DeviceBusy, "Refusing to clone a mounted device", "%s is mounted at %s, unmount it first so it can't change while it's copied", mounted->name, mounted->mountpoint);
+        ERR(ERRC_DeviceBusy, NULL, "Refusing to clone a mounted device; %s is mounted at %s, unmount it first so it can't change while it's copied", mounted->name, mounted->mountpoint);
         return false;
     }
 
     mounted = find_mounted(vec, target);
     if (mounted) {
-        ERR(ERRC_DeviceBusy, "Refusing to overwrite a mounted device", "%s is mounted at %s, unmount it first", mounted->name, mounted->mountpoint);
+        ERR(ERRC_DeviceBusy, NULL, "Refusing to overwrite a mounted device; %s is mounted at %s, unmount it first", mounted->name, mounted->mountpoint);
         return false;
     }
 
@@ -286,7 +286,7 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
     char log_msg[LOG_MSG_SIZE];
     if (!globals.bypass_security_code) {
         if (!isatty(STDIN_FILENO)) {
-            ERR(ERRC_NoInput, "Cannot ask for confirmation", "stdin is not a terminal, refusing to overwrite %s", dest->name);
+            ERR(ERRC_NoInput, NULL, "Cannot ask for confirmation; stdin is not a terminal, refusing to overwrite %s", dest->name);
             goto _exit_failure;
         }
 
@@ -306,7 +306,7 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
     if (!clone_copy(disks_array[CLONE_SRC_IDX], disks_array[CLONE_DEST_IDX], src_size, &copied)) {
         const int32_t error = errno;
         putchar('\n');
-        ERR(ERRC_IOError, "Clone failed, the target is now incomplete", "%s → %s stopped at byte %" PRIu64 ": %s", src->name, dest->name, copied, copy_error(error));
+        ERR(ERRC_IOError, NULL, "Clone failed, the target is now incomplete; %s → %s stopped at byte %" PRIu64 ": %s", src->name, dest->name, copied, copy_error(error));
         goto _exit_failure;
     }
     const double seconds = now_seconds() - start;

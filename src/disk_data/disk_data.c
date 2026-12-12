@@ -51,14 +51,14 @@ static void populate_blkid_data(drive_mt *disk) {
 
 static bool get_x(const char *disk_name, char *buffer, size_t buffer_size, enum GET_X_INFO code) {
     if (unlikely(!disk_name || !buffer || buffer_size == 0)) {
-        ERR(ERRC_InvalidInput, "Invalid mount lookup arguments", "disk_name, buffer, and buffer_size are required");
+        ERR(ERRC_InvalidInput, NULL, "Invalid mount lookup arguments; disk_name, buffer, and buffer_size are required");
         return false;
     }
 
     buffer[0] = '\0';
     FILE *mtab = setmntent("/etc/mtab", "r");
     if (unlikely(!mtab)) {
-        ERR(ERRC_FileNotFound, "Failed to open mount table", "/etc/mtab");
+        ERR(ERRC_FileNotFound, NULL, "Failed to open mount table; /etc/mtab");
         return false;
     }
 
@@ -83,7 +83,7 @@ static bool get_x(const char *disk_name, char *buffer, size_t buffer_size, enum 
 
         size_t value_length = strlen(value);
         if (value_length >= buffer_size) {
-            ERR(ERRC_OutOfRange, "Mount information buffer is too small", "Required %zu bytes, have %zu", value_length + 1, buffer_size);
+            ERR(ERRC_OutOfRange, NULL, "Mount information buffer is too small; Required %zu bytes, have %zu", value_length + 1, buffer_size);
             endmntent(mtab);
             return false;
         }
@@ -103,26 +103,26 @@ bool get_mount_point(const char *disk_name, char *buffer, size_t buffer_size) {
 
 Vec *get_physical_disk_info(Vec *vec) {
     if (!vec || vec->element_size != sizeof(drive_mt)) {
-        ERR(ERRC_InvalidInput, "Invalid physical-disk lookup arguments", "An initialized drive vector is required");
+        ERR(ERRC_InvalidInput, NULL, "Invalid physical-disk lookup arguments; An initialized drive vector is required");
         return NULL;
     }
 
     struct udev *udev = udev_new();
     if (!udev) {
-        ERR(ERRC_AllocationFault, "Failed to initialize libudev", "udev_new() failed");
+        ERR(ERRC_AllocationFault, NULL, "Failed to initialize libudev; udev_new() failed");
         return NULL;
     }
 
     struct udev_enumerate *enumerate = udev_enumerate_new(udev);
     if (!enumerate) {
         udev_unref(udev);
-        ERR(ERRC_AllocationFault, "Failed to initialize block-device enumeration", "udev_enumerate_new() failed");
+        ERR(ERRC_AllocationFault, NULL, "Failed to initialize block-device enumeration; udev_enumerate_new() failed");
         return NULL;
     }
     if (udev_enumerate_add_match_subsystem(enumerate, "block") < 0 || udev_enumerate_scan_devices(enumerate) < 0) {
         udev_enumerate_unref(enumerate);
         udev_unref(udev);
-        ERR(ERRC_IOError, "Failed to enumerate block devices", "libudev could not scan block devices");
+        ERR(ERRC_IOError, NULL, "Failed to enumerate block devices; libudev could not scan block devices");
         return NULL;
     }
 
@@ -226,7 +226,7 @@ int32_t get_sector_size(fd_t fd, uint32_t *size) {
 
 
 int32_t open_drive(const char *disk_name, uint8_t type_to_open) {
-    volatile fd_t disk = 0;
+    volatile fd_t disk = -1;
 
     if (type_to_open == DISK_READONLY) {
         disk = (fd_t)open(disk_name, O_RDONLY | O_EXCL | O_CLOEXEC);
@@ -238,6 +238,6 @@ int32_t open_drive(const char *disk_name, uint8_t type_to_open) {
 
     if (errno == EACCES || errno == EPERM) ERR(ERRC_PermissionDenied, NULL, "Cannot open %s, run it with sudo", disk_name);
     else if (errno == EBUSY) ERR(ERRC_DeviceBusy, NULL, "%s is in use (mounted, swap, LVM or RAID)", disk_name);
-    else ERR(ERRC_IOError, "Failed to open drive", "%s: %s", disk_name, strerror(errno));
+    else ERR(ERRC_IOError, NULL, "Failed to open drive; %s: %s", disk_name, strerror(errno));
     return -1;
 }

@@ -74,10 +74,9 @@ debug: $(patsubst $(SRC_DIR)/%.c,$(DEBUG_BUILD_DIR)/%.o,$(SRCS))
 # Tests: all modules are built with ASan + UBSan into build_test/libsectrc.a.
 # Every tests/test_*.c becomes its own program. The --wrap flags let the tests
 # swap in fake drives, so no real disk is ever opened, mounted or written.
-# The alignment check is off while path_t and err_val_t are __packed.
 TEST_DIR := tests
 TEST_BUILD_DIR := build_test
-TEST_CFLAGS := -Wall -Wextra -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize=alignment -fno-sanitize-recover=all -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -pthread -MMD -MP
+TEST_CFLAGS := -Wall -Wextra -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -pthread -MMD -MP
 TEST_LDFLAGS := -fsanitize=address,undefined -lcrypto -ludev -lblkid -pthread
 TEST_WRAPS := -Wl,--wrap=get_physical_disk_info,--wrap=open,--wrap=ioctl,--wrap=fstat,--wrap=mount,--wrap=umount
 TEST_LIB := $(TEST_BUILD_DIR)/libsectrc.a

@@ -100,11 +100,11 @@ static bool nvme_get_smart_log(fd_t fd, const char *path, uint8_t *log) {
 
     const int32_t result = ioctl(fd, NVME_IOCTL_ADMIN_CMD, &cmd);
     if (result < 0) {
-        ERR(ERRC_IOError, "Failed to read the NVMe health log", "%s: %s", path, strerror(errno));
+        ERR(ERRC_IOError, NULL, "Failed to read the NVMe health log; %s: %s", path, strerror(errno));
         return false;
     }
     if (result > 0) {
-        ERR(ERRC_IOError, "Failed to read the NVMe health log", "%s answered with NVMe status 0x%x", path, (uint32_t)result);
+        ERR(ERRC_IOError, NULL, "Failed to read the NVMe health log; %s answered with NVMe status 0x%x", path, (uint32_t)result);
         return false;
     }
     return true;
@@ -266,12 +266,12 @@ static bool read_ata_smart(fd_t fd, const char *path, ata_smart_t *smart) {
     bool failing = false;
 
     if (!ata_smart_cmd(fd, ATA_SMART_READ_VALUES, values)) {
-        ERR(ERRC_IOError, "Failed to read SMART data", "%s: %s (is SMART turned off in the drive?)", path, strerror(errno));
+        ERR(ERRC_IOError, NULL, "Failed to read SMART data; %s: %s (is SMART turned off in the drive?)", path, strerror(errno));
         return false;
     }
     if (!ata_smart_cmd(fd, ATA_SMART_READ_THRESHOLDS, thresholds)) memset(thresholds, 0, sizeof(thresholds));
     if (!ata_smart_status(fd, &failing)) {
-        ERR(ERRC_IOError, "Failed to read the SMART status", "%s: %s", path, strerror(errno));
+        ERR(ERRC_IOError, NULL, "Failed to read the SMART status; %s: %s", path, strerror(errno));
         return false;
     }
 
@@ -309,14 +309,14 @@ bool disk_health(const char *disk_name) {
 
     const BUS_TYPE bus_type = check_BUS(disk->bus);
     if (bus_type == BUS_UNKNOWN) {
-        ERR(ERRC_InvalidDevice, "SMART is not supported for this disk", "%s is a %s disk, only SATA and NVMe disks are supported", disk->name, disk->bus[0] ? ui_bus_label(disk->bus) : disk->type);
+        ERR(ERRC_InvalidDevice, NULL, "SMART is not supported for this disk; %s is a %s disk, only SATA and NVMe disks are supported", disk->name, disk->bus[0] ? ui_bus_label(disk->bus) : disk->type);
         goto _exit_failure;
     }
 
     fd = open(disk->name, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
         if (errno == EACCES || errno == EPERM) ERR(ERRC_PermissionDenied, NULL, "Cannot open %s, run it with sudo", disk->name);
-        else ERR(ERRC_IOError, "Failed to open drive for reading SMART data", "%s: %s", disk->name, strerror(errno));
+        else ERR(ERRC_IOError, NULL, "Failed to open drive for reading SMART data; %s: %s", disk->name, strerror(errno));
         goto _exit_failure;
     }
 

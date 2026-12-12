@@ -48,14 +48,14 @@ bool clear_logs(void) {
     }
 
     if (unlikely(fflush(globals.log_path.fd) != 0)) {
-        ERR(ERRC_IOError, "Failed to clear log file", "%s", globals.log_path.path);
+        ERR(ERRC_IOError, NULL, "Failed to clear log file; %s", globals.log_path.path);
         return false;
     }
 
     FILE *log_file = freopen(globals.log_path.path, "w+", globals.log_path.fd);
     globals_set_ptr_fd(&globals.log_path.fd, log_file);
     if (unlikely(!log_file)) {
-        ERR(ERRC_IOError, "Failed to clear log file", "%s", globals.log_path.path);
+        ERR(ERRC_IOError, NULL, "Failed to clear log file; %s", globals.log_path.path);
         return false;
     }
 
@@ -84,7 +84,7 @@ bool view_logs(size_t lines_to_count) {
     }
 
     if (fflush(globals.log_path.fd) != 0 || fseek(globals.log_path.fd, 0, SEEK_SET) != 0) {
-        ERR(ERRC_IOError, "Cannot read logs", "failed to seek log file");
+        ERR(ERRC_IOError, NULL, "Cannot read logs; failed to seek log file");
         return false;
     }
 
@@ -98,7 +98,7 @@ bool view_logs(size_t lines_to_count) {
 
     if (unlikely(ferror(globals.log_path.fd))) {
         free(line);
-        ERR(ERRC_IOError, "Cannot read logs", "failed while counting log lines");
+        ERR(ERRC_IOError, NULL, "Cannot read logs; failed while counting log lines");
         return false;
     }
 
@@ -114,7 +114,7 @@ bool view_logs(size_t lines_to_count) {
     uint64_t lines_to_skip = (lines_to_count > 0 && lines_to_count < total_lines) ? total_lines - lines_to_count : 0;
     if (fseek(globals.log_path.fd, 0, SEEK_SET) != 0) {
         free(line);
-        ERR(ERRC_IOError, "Cannot read logs", "failed to rewind log file");
+        ERR(ERRC_IOError, NULL, "Cannot read logs; failed to rewind log file");
         return false;
     }
 
@@ -128,7 +128,7 @@ bool view_logs(size_t lines_to_count) {
     putchar('\n');
 
     if (unlikely(ferror(globals.log_path.fd))) {
-        ERR(ERRC_IOError, "Cannot read logs", "failed while displaying log lines");
+        ERR(ERRC_IOError, NULL, "Cannot read logs; failed while displaying log lines");
         return false;
     }
     return true;

@@ -31,7 +31,7 @@ char *build_state_path(const char *file) {
 
     char *path_buffer = (char*)malloc(PATH_MAX);
     if (path_buffer == NULL) {
-        ERR(ERRC_AllocationFault, "failed to build state path", "malloc() failed");
+        ERR(ERRC_AllocationFault, NULL, "failed to build state path; malloc() failed");
         return NULL;
     }
 
@@ -67,20 +67,20 @@ static const char *config_home(void) {
 char *build_config_path(const char *file) {
     const char *home = config_home();
     if (!home || home[0] != '/') {
-        ERR(ERRC_MissingData, "Failed to determine home directory", "HOME environment variable is not set or invalid");
+        ERR(ERRC_MissingData, NULL, "Failed to determine home directory; HOME environment variable is not set or invalid");
         return NULL;
     }
 
     char *path_buffer = (char*)malloc(PATH_MAX);
     if (!path_buffer) {
-        ERR(ERRC_AllocationFault, "failed to build config path", "malloc() failed");
+        ERR(ERRC_AllocationFault, NULL, "failed to build config path; malloc() failed");
         return NULL;
     }
 
     int64_t n = snprintf(path_buffer, PATH_MAX, "%s/.config/sectrc/%s", home, file);
     if (n < 0 || (uint64_t)n >= PATH_MAX) {
         free(path_buffer);
-        ERR(ERRC_OutOfRange, "config path is too long", "%s/.config/sectrc/%s", home, file);
+        ERR(ERRC_OutOfRange, NULL, "config path is too long; %s/.config/sectrc/%s", home, file);
         return NULL;
     }
 
@@ -123,6 +123,7 @@ bool set_standalone_true(const char *value, void *context) {
 bool set_no_config_true(const char *value, void *context) {
     (void)value;
     (void)context;
+    free(globals.config_path.path);
     globals.config_path.path = NULL;
     return true;
 }
