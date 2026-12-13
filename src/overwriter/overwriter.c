@@ -20,7 +20,6 @@
 
 #define WRITE_BUFFER_SIZE (1024 * 1024)
 #define SYNC_CHUNK_SIZE (64 * 1024 * 1024)
-#define LOG_MSG_SIZE 256
 
 typedef enum {
     OM_DONE,
@@ -248,18 +247,14 @@ bool disk_overwrite(const char *disk_name) {
         if (!ow_confirm_erase(device_path, size_str)) {
             ow_print_cancelled();
 
-            char log_msg[LOG_MSG_SIZE];
-            snprintf(log_msg, sizeof(log_msg), "Overwrite of %s cancelled by user", device_path);
-            LOG_INFO(log_msg);
+            LOG_INFO_FMT("Overwrite of %s cancelled by user", device_path);
             
             close_drive(fd);
             return true;
         }
     }
-
-    char log_msg[LOG_MSG_SIZE];
-    snprintf(log_msg, sizeof(log_msg), "Overwrite of %s (%" PRIu64 " bytes) started%s", device_path, size, globals.bypass_security_code ? " without confirmation" : "");
-    LOG_INFO(log_msg);
+    
+    LOG_INFO_FMT("Overwrite of %s (%" PRIu64 " bytes) started%s", device_path, size, (globals.bypass_security_code ? " without confirmation" : ""));
 
     putchar('\n');
     const char *method = NULL;
@@ -267,9 +262,9 @@ bool disk_overwrite(const char *disk_name) {
     close_drive(fd);
 
     if (!ok) return false;
-
-    snprintf(log_msg, sizeof(log_msg), "Overwrote %s (%" PRIu64 " bytes) using %s", device_path, size, method);
-    LOG_INFO(log_msg);
+    
+    LOG_INFO_FMT("Overwrote %s (%" PRIu64 " bytes) using %s", device_path, size, method);
+    
     ow_print_done(device_path, size_str, method);
     return true;
 }

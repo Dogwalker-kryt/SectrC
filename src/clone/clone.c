@@ -176,7 +176,6 @@ static uint8_t verify_disks(fd_t src, fd_t dest, uint64_t size, uint64_t *bad_at
 
 #define CLONE_SYNC_CHUNK (uint64_t)(64 * 1024 * 1024)
 #define PROGRESS_INTERVAL 0.25
-#define LOG_MSG_SIZE 256
 
 static double now_seconds(void) {
     struct timespec ts;
@@ -283,7 +282,6 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
 
     cl_print_plan(&disks_vec, src, dest, src_size, dest_size);
 
-    char log_msg[LOG_MSG_SIZE];
     if (!globals.bypass_security_code) {
         if (!isatty(STDIN_FILENO)) {
             ERR(ERRC_NoInput, NULL, "Cannot ask for confirmation; stdin is not a terminal, refusing to overwrite %s", dest->name);
@@ -292,14 +290,12 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
 
         if (!cl_confirm_clone(src->name, dest->name, dest_size)) {
             cl_print_cancelled();
-            snprintf(log_msg, sizeof(log_msg), "Clone of %s to %s cancelled by user", src->name, dest->name);
-            LOG_INFO(log_msg);
+            LOG_INFO_FMT("Clone of %s to %s cancelled by user", src->name, dest->name);
             goto _exit_success;
         }
     }
 
-    snprintf(log_msg, sizeof(log_msg), "Clone of %s to %s (%" PRIu64 " bytes) started%s", src->name, dest->name, src_size, globals.bypass_security_code ? " without confirmation" : "");
-    LOG_INFO(log_msg);
+    LOG_INFO_FMT("Clone of %s to %s (%" PRIu64 " bytes) started%s", src->name, dest->name, src_size, globals.bypass_security_code ? " without confirmation" : "");
 
     putchar('\n');
     const double start = now_seconds();
@@ -313,8 +309,7 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
 
     const bool replug_hint = dest_is_disk && ioctl(disks_array[CLONE_DEST_IDX], BLKRRPART) != 0;
 
-    snprintf(log_msg, sizeof(log_msg), "Cloned %s to %s (%" PRIu64 " bytes)", src->name, dest->name, src_size);
-    LOG_INFO(log_msg);
+    LOG_INFO_FMT("Cloned %s to %s (%" PRIu64 " bytes)", src->name, dest->name, src_size);
 
     uint64_t bad_at = 0;
     const uint8_t verification = verify_disks(disks_array[CLONE_SRC_IDX], disks_array[CLONE_DEST_IDX], src_size, &bad_at);

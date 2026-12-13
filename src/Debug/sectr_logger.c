@@ -58,5 +58,22 @@ void sectr_log(enum LOG_TYPE log_type, const char *msg) {
     }
 
     fprintf(globals.log_path.fd, "%s%s%s\n", time_str, log_type_str, msg);
+    fflush(globals.log_path.fd);
 }
 
+
+void sectr_log_fmt(enum LOG_TYPE log_type, const char *fmt, ...) {
+    char *time_str = get_time();
+    const char *log_type_str = log_message(log_type);
+
+    if (unlikely(time_str == NULL || log_type_str == NULL) || globals.log_path.fd == NULL) return;
+
+    va_list args;
+    va_start(args, fmt);    
+    fprintf(globals.log_path.fd, "%s%s", time_str, log_type_str);
+    vfprintf(globals.log_path.fd, fmt, args);
+    va_end(args);
+
+    fputc('\n', globals.log_path.fd);
+    fflush(globals.log_path.fd);
+}

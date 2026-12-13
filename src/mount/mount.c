@@ -15,7 +15,6 @@
 #define MOUNT_FLAGS (MS_NOSUID | MS_NODEV)
 #define MOUNT_DATA_SIZE 64
 #define MAX_ID_DIGITS 10
-#define LOG_MSG_SIZE 512
 
 static bool has_partitions(const Vec *vec, const drive_mt *drive) {
     const drive_mt *drives = vec->data;
@@ -183,9 +182,7 @@ bool disk_mount(const char *disk_name, const char *mountpoint) {
         goto _exit_failure;
     }
 
-    char log_msg[LOG_MSG_SIZE];
-    snprintf(log_msg, sizeof(log_msg), "Mounted %s (%s) at %s%s", drive->name, drive->fstype, mountpoint, read_only ? " read-only" : "");
-    LOG_INFO(log_msg);
+    LOG_INFO_FMT("Mounted %s (%s) at %s%s", drive->name, drive->fstype, mountpoint, read_only ? " read-only" : "");
 
     print_mounted(drive, mountpoint, read_only, created);
     vec_free(&vec);
