@@ -1,0 +1,174 @@
+#include "iso_to_disk.h"
+#include "../disk_data/disk_data.h"
+#include "../Debug/sectr_err.h"
+#include "../disk_data/disk_data.h"
+#include <sys/stat.h>
+#include <sys/param.h>
+#include <errno.h>
+
+
+int32_t open_iso(const char *path) {
+    if (unlikely(!path)) return -1;
+
+    int32_t iso = open_drive(path, DISK_READONLY);
+    if (iso == -1) return -1;
+
+    struct stat st;
+    uint64_t size = 0;
+    if (fstat(iso, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+        close(iso);
+        return -1;
+    }    
+
+    uint8_t signature[2];
+    ssize_t n = pread(iso, &signature, sizeof(signature), 510);
+    if (n != sizeof(signature)) {
+        close(iso);
+        return -1;
+    }
+
+    if (signature[0] != 0x55 || signature[1] != 0xAA) {
+        close(iso);
+        return -1;
+    }
+
+    return iso;
+}
+
+static bool get_file_size(int fd, uint64_t *out) {
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) return false;
+
+    *out = (uint64_t)st.st_size;
+    return true;
+}
+
+/**
+ * @brief Writes %size bytes from %iso to %disk
+ * 
+ * @param iso 
+ * @param disk 
+ * @param size perferably the size of the iso
+ * @return uint64_t 
+ */
+static uint64_t flash_iso(fd_t iso, fd_t disk, uint64_t size) {
+    if (unlikely(iso < 0 || disk < 0 || size < 0)) return 0;
+
+    uint8_t *buffer = (uint8_t*)calloc(ISO_BUFFER_SIZE, sizeof(uint8_t)); if (unlikely(!buffer)) return 0;
+    uint64_t copyed = 0;
+    uint64_t result = 0;
+
+    while (copyed < size) {
+        const uint64_t to_read = (uint64_t)MIN((uint64_t)sizeof(buffer), size - copyed);
+        const ssize_t n_bytes_read = (const ssize_t)pread(iso, buffer, ISO_BUFFER_SIZE, (off_t)copyed);
+
+        if (n_bytes_read < 0 && errno == EINTR) continue;
+        if (n_bytes_read <= 0) goto out;
+
+        uint64_t done = 0;
+        while (done < n_bytes_read) {
+            const ssize_t written = pwrite(disk, buffer + done, n_bytes_read - done, (off_t)(copyed + done));
+        
+            if (written < 0 && errno == EINTR) continue;
+            if (written <= 0) goto out;
+
+            done += written;
+        }
+        copyed += done;
+    }    
+
+    if (fsync(disk) == 0) result = copyed;
+
+
+out:
+    free(buffer);
+    return result;
+}
+
+/**
+ * @brief checks if the iso fits in the disk/usb
+ * 
+ * @param iso_size 
+ * @param disk_size 
+ * @return bool 
+ */
+static bool iso_fits(uint64_t iso_size, uint64_t disk_size) {
+    return iso_size <= disk_size;
+}
+
+/**
+ * @brief verifys the bytes of the iso with the target disk
+ * 
+ * @param iso the fd of the iso
+ * @param disk the fd of the disk/usb
+ * @param size perferably the size of the iso
+ * @param bad_at no explenation needed
+ * @return bool 
+ */
+static bool verify(fd_t iso, fd_t disk, uint64_t size, uint64_t *bad_at) {
+    uint8_t *a, *b = calloc(ISO_BUFFER_SIZE, sizeof(uint8_t));
+    if (unlikely(!a || !b)) return false;
+
+    for (uint64_t pos = 0; pos < size;) {
+        const size_t n = (size_t)MIN((uint64_t)sizeof(a), size - pos);
+        
+        if (pread(iso, a, n, (off_t)pos) != (ssize_t)n || pread(disk, b, n, (off_t)pos) != (ssize_t)n) {
+            *bad_at = pos;
+            return false;
+        }
+        
+        if (memcmp(a, b, n) != 0) {
+            *bad_at = pos;
+            return false;
+        }
+        
+        pos += n;
+    }
+
+    return true;
+}
+
+
+bool iso_flasher(const char *iso_path, const char *disk_str) {
+    if (unlikely(!iso_path || !disk_str)) {
+        ERR(ERRC_DataUnavailable, NULL, "Missing iso path or disk");
+        return false;
+    }
+
+    fd_t iso = open_iso(iso_path);
+    if (iso == -1) {
+        ERR(ERRC_IOError, NULL, "Failed to open %s", iso_path);
+        return false;
+    }
+
+    fd_t disk = open_drive(disk_str, DISK_WRITE);
+    if (unlikely(disk == -1)) {
+        ERR(ERRC_IOError, NULL, "Failed to open %s", iso_path);
+        return false;        
+    }
+
+    uint64_t iso_size;
+    uint64_t disk_size;
+    if (get_disk_size(disk, &disk_size) <= 0 || !get_file_size(iso, &iso_size)) {
+        ERR(ERRC_ProcessFailure, NULL, "Failed to get sizes of iso and or disk");
+        return false;
+    }    
+    if (!iso_fits(iso_size, disk_size)) {
+        ERR(ERRC_OutOfRange, NULL, "iso does not fit onto %s", disk_str);
+        return false;
+    }
+
+    const uint64_t bytes_flashed = flash_iso(iso, disk, iso_size);
+    if (bytes_flashed != iso_size) {
+        ERR(ERRC_IOError, NULL, "Failed to write iso to disk");
+        return false;
+    }
+
+    uint64_t bad_at = 0;
+    if (verify(iso, disk, iso_size, &bad_at)) {
+        ERR(ERRC_CorruptedData, NULL, "Verification failed at %llu", (unsigned long long)bad_at);
+        return false;
+    }
+
+    return true;
+} 
