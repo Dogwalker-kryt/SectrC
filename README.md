@@ -313,6 +313,10 @@ SectrC is an independent rewrite of [Sectr-ctl](https://github.com/Dogwalker-kry
 
 The two projects have different licenses: Sectr-ctl uses **GPL-3.0**, and SectrC uses **Apache-2.0**.
 
+## AI use
+
+Parts of SectrC were written with AI (Claude): much of the UI, most of the tests and the logic of some features. The design, the base and the rest of the code are my own work.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
