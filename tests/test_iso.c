@@ -100,6 +100,24 @@ static void test_refusals(void) {
     free(out);
 }
 
+static void test_mounted(void) {
+    char *out = NULL;
+    make_files(DISK_SIZE);
+    add_disk();
+    globals.bypass_security_code = true;
+    drive_mt *part = (drive_mt *)vec_get(&fake_vec, 1);
+    snprintf(part->mountpoint, sizeof(part->mountpoint), "/media/me/OLDSTICK");
+
+    CHECK(!flash(ISO_NAME, &out) && err_is(ERRC_DeviceBusy, "/media/me/OLDSTICK"), "a mounted partition stops the flash");
+    CHECK(disk_untouched(), "nothing written to a mounted disk");
+    free(out);
+
+    fake_disk_info_fails = true;
+    CHECK(!flash(ISO_NAME, &out) && disk_untouched(), "no flash when the drives can't be read");
+    fake_disk_info_fails = false;
+    free(out);
+}
+
 static void test_verify_fails(void) {
     char *out = NULL;
     make_files(DISK_SIZE);
@@ -183,6 +201,7 @@ int main(void) {
 
     test_flash();
     test_refusals();
+    test_mounted();
     test_verify_fails();
     test_confirm();
     test_cancel();

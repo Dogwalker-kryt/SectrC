@@ -139,7 +139,7 @@ double iso_progress_stop(bool ok) {
     return seconds;
 }
 
-void iso_print_done(const char *iso_path, const char *disk_path, uint64_t iso_size, uint64_t disk_size, double seconds) {
+void iso_print_done(const char *iso_path, const char *disk_path, uint64_t iso_size, double seconds) {
     char size_str[SIZE_STR_SIZE], time_str[TIME_STR_SIZE], speed_str[SIZE_STR_SIZE];
     ui_format_size(iso_size, size_str, sizeof(size_str));
     cl_format_duration(seconds, time_str, sizeof(time_str));

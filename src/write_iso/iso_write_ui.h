@@ -32,4 +32,4 @@ void iso_progress_start(iso_phase_t phase, const char *disk_path, uint64_t total
  */
 double iso_progress_stop(bool ok);
 
-void iso_print_done(const char *iso_path, const char *disk_path, uint64_t iso_size, uint64_t disk_size, double seconds);
+void iso_print_done(const char *iso_path, const char *disk_path, uint64_t iso_size, double seconds);

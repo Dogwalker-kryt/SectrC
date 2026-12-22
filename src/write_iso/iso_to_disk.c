@@ -3,6 +3,7 @@
 #include "../globals.h"
 #include "../disk_data/disk_data.h"
 #include "../Debug/sectr_err.h"
+#include "../sectr_helper/sectr_helper.h"
 #include "../disk_data/disk_data.h"
 #include <sys/stat.h>
 #include <sys/param.h>
@@ -133,11 +134,36 @@ static bool verify(fd_t iso, fd_t disk, uint64_t size, uint64_t *bad_at) {
 }
 
 
+/**
+ * @brief checks if the disk or one of its partitions is mounted, also true if that can't be checked
+ * 
+ * @param disk_str 
+ * @return bool 
+ */
+static bool disk_is_mounted(const char *disk_str) {
+    char name[DEVICE_NAME_SIZE];
+    if (!device_basename(disk_str, name, sizeof(name))) return false;
+
+    Vec vec;
+    if (!vec_init(&vec, 8, sizeof(drive_mt))) return true;
+    if (!get_physical_disk_info(&vec)) { vec_free(&vec); return true; }
+
+    const drive_mt *disk = find_drive(&vec, name);
+    const drive_mt *mounted = disk ? find_mounted(&vec, disk) : NULL;
+    if (mounted) ERR(ERRC_DeviceBusy, NULL, "%s is mounted at %s, unmount it first", mounted->name, mounted->mountpoint);
+
+    vec_free(&vec);
+    return mounted != NULL;
+}
+
+
 bool iso_flasher(const char *iso_path, const char *disk_str) {
     if (unlikely(!iso_path || !disk_str)) {
         ERR(ERRC_DataUnavailable, NULL, "Missing iso path or disk");
         return false;
     }
+
+    if (disk_is_mounted(disk_str)) return false;
 
     fd_t iso = open_iso(iso_path);
     if (unlikely(iso == -1)) {
@@ -202,6 +228,6 @@ bool iso_flasher(const char *iso_path, const char *disk_str) {
         return false;
     }
 
-    iso_print_done(iso_path, disk_str, iso_size, disk_size, seconds);
+    iso_print_done(iso_path, disk_str, iso_size, seconds);
     return true;
 } 
