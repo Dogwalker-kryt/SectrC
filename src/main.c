@@ -14,6 +14,7 @@
 #include "io_stats/io_stats.h"
 #include "disk_health/health.h"
 #include "mount/mount.h"
+#include "write_iso/iso_to_disk.h"
 
 #ifndef SECTRC_VERSION
 #define SECTRC_VERSION "development"
@@ -196,6 +197,20 @@ static bool unmount(const char *value, void *context) {
     return disk_unmount(value);
 }
 
+static bool iso_to_disk(const char *value, void *context) {
+    (void)context;
+
+    const char *colon = strchr(value, ':');
+    if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
+        ERR(ERRC_InvalidInput, NULL, "Expected <iso>:<target> like /installer.iso:sdc, got '%s'", value);
+        return false;
+    }
+
+    char src[PATH_MAX];
+    snprintf(src, sizeof(src), "%.*s", (int32_t)(colon - value), value);
+    return iso_flasher(src, colon + 1);
+}
+
 static const args_t arg_arr[] = {
     {"--help", "-h", "Show this help message", NO_VALUE_NAME, ARG_REQ_NO_VALUE, handle_help, &help_context, EXIT_AFTER},
     {"--version", "-v", "Show the current version", NO_VALUE_NAME, ARG_REQ_NO_VALUE, print_version, NO_CONTEXT, EXIT_AFTER},
@@ -214,6 +229,7 @@ static const args_t arg_arr[] = {
     {"--health", "-hl", "Show SMART health of a SATA or NVMe disk", "disk-name", ARG_REQ_REQUIRED_VALUE, health_info, NO_CONTEXT, EXIT_AFTER},
     {"--mount", "-mnt", "Mount a disk", "disk:dest", ARG_REQ_REQUIRED_VALUE, mount, NO_CONTEXT, EXIT_AFTER},
     {"--umount", "-umnt", "Unmount a path", "path", ARG_REQ_REQUIRED_VALUE, unmount, NO_CONTEXT, EXIT_AFTER},
+    {"--flash-iso", "-iso", "Write an iso disk/usb", "iso:disk", ARG_REQ_REQUIRED_VALUE, iso_to_disk, NO_CONTEXT, EXIT_AFTER}
 };
 
 int main(int argc, char **argv) {

@@ -5,16 +5,17 @@
 #include <sys/stat.h>
 #include <sys/param.h>
 #include <errno.h>
+#include <sys/ioctl.h>
+#include <linux/fs.h>
 
 
-int32_t open_iso(const char *path) {
+fd_t open_iso(const char *path) {
     if (unlikely(!path)) return -1;
 
-    int32_t iso = open_drive(path, DISK_READONLY);
+    fd_t iso = (fd_t)open_drive(path, DISK_READONLY);
     if (iso == -1) return -1;
 
     struct stat st;
-    uint64_t size = 0;
     if (fstat(iso, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
         close(iso);
         return -1;
@@ -52,21 +53,21 @@ static bool get_file_size(int fd, uint64_t *out) {
  * @return uint64_t 
  */
 static uint64_t flash_iso(fd_t iso, fd_t disk, uint64_t size) {
-    if (unlikely(iso < 0 || disk < 0 || size < 0)) return 0;
+    if (unlikely(iso < 0 || disk < 0 || size == 0)) return 0;
 
     uint8_t *buffer = (uint8_t*)calloc(ISO_BUFFER_SIZE, sizeof(uint8_t)); if (unlikely(!buffer)) return 0;
     uint64_t copyed = 0;
     uint64_t result = 0;
 
     while (copyed < size) {
-        const uint64_t to_read = (uint64_t)MIN((uint64_t)sizeof(buffer), size - copyed);
-        const ssize_t n_bytes_read = (const ssize_t)pread(iso, buffer, ISO_BUFFER_SIZE, (off_t)copyed);
+        const uint64_t to_read = (uint64_t)MIN((uint64_t)ISO_BUFFER_SIZE, size - copyed);
+        const ssize_t n_bytes_read = (const ssize_t)pread(iso, buffer, (size_t)to_read, (off_t)copyed);
 
         if (n_bytes_read < 0 && errno == EINTR) continue;
         if (n_bytes_read <= 0) goto out;
 
         uint64_t done = 0;
-        while (done < n_bytes_read) {
+        while (done < (uint64_t)n_bytes_read) {
             const ssize_t written = pwrite(disk, buffer + done, n_bytes_read - done, (off_t)(copyed + done));
         
             if (written < 0 && errno == EINTR) continue;
@@ -106,11 +107,12 @@ static bool iso_fits(uint64_t iso_size, uint64_t disk_size) {
  * @return bool 
  */
 static bool verify(fd_t iso, fd_t disk, uint64_t size, uint64_t *bad_at) {
-    uint8_t *a, *b = calloc(ISO_BUFFER_SIZE, sizeof(uint8_t));
+    uint8_t *a = calloc(ISO_BUFFER_SIZE, sizeof(uint8_t));
+    uint8_t *b = calloc(ISO_BUFFER_SIZE, sizeof(uint8_t));
     if (unlikely(!a || !b)) return false;
 
     for (uint64_t pos = 0; pos < size;) {
-        const size_t n = (size_t)MIN((uint64_t)sizeof(a), size - pos);
+        const size_t n = (size_t)MIN((uint64_t)ISO_BUFFER_SIZE, size - pos);
         
         if (pread(iso, a, n, (off_t)pos) != (ssize_t)n || pread(disk, b, n, (off_t)pos) != (ssize_t)n) {
             *bad_at = pos;
@@ -136,20 +138,20 @@ bool iso_flasher(const char *iso_path, const char *disk_str) {
     }
 
     fd_t iso = open_iso(iso_path);
-    if (iso == -1) {
+    if (unlikely(iso == -1)) {
         ERR(ERRC_IOError, NULL, "Failed to open %s", iso_path);
         return false;
     }
 
     fd_t disk = open_drive(disk_str, DISK_WRITE);
     if (unlikely(disk == -1)) {
-        ERR(ERRC_IOError, NULL, "Failed to open %s", iso_path);
+        ERR(ERRC_IOError, NULL, "Failed to open %s", disk_str);
         return false;        
     }
 
     uint64_t iso_size;
     uint64_t disk_size;
-    if (get_disk_size(disk, &disk_size) <= 0 || !get_file_size(iso, &iso_size)) {
+    if (get_disk_size(disk, &disk_size) == -1 || !get_file_size(iso, &iso_size)) {
         ERR(ERRC_ProcessFailure, NULL, "Failed to get sizes of iso and or disk");
         return false;
     }    
@@ -164,8 +166,13 @@ bool iso_flasher(const char *iso_path, const char *disk_str) {
         return false;
     }
 
+    if (ioctl(disk, BLKFLSBUF) != 0) {
+        ERR(ERRC_IOError, NULL, "Failed to clear the disk cache");
+        return false;
+    }
+
     uint64_t bad_at = 0;
-    if (verify(iso, disk, iso_size, &bad_at)) {
+    if (!verify(iso, disk, iso_size, &bad_at)) {
         ERR(ERRC_CorruptedData, NULL, "Verification failed at %llu", (unsigned long long)bad_at);
         return false;
     }

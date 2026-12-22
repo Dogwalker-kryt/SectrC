@@ -284,6 +284,7 @@ src/
 ├── mount/            # --mount and --umount
 ├── overwriter/       # --overwrite
 ├── clone/            # --clone
+├── format/           # format and restore (work in progress, UI only)
 ├── security/         # root check and confirmation prompt
 ├── ui/               # shared terminal output
 ├── Debug/            # error codes, ERR()/PERR() and the logger

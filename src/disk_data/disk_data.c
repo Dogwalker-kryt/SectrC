@@ -225,7 +225,7 @@ int32_t get_sector_size(fd_t fd, uint32_t *size) {
 }
 
 
-int32_t open_drive(const char *disk_name, uint8_t type_to_open) {
+fd_t open_drive(const char *disk_name, uint8_t type_to_open) {
     volatile fd_t disk = -1;
 
     if (type_to_open == DISK_READONLY) {
