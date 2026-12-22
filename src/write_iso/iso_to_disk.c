@@ -1,4 +1,6 @@
 #include "iso_to_disk.h"
+#include "iso_write_ui.h"
+#include "../globals.h"
 #include "../disk_data/disk_data.h"
 #include "../Debug/sectr_err.h"
 #include "../disk_data/disk_data.h"
@@ -160,7 +162,27 @@ bool iso_flasher(const char *iso_path, const char *disk_str) {
         return false;
     }
 
+    iso_print_plan(iso_path, disk_str, iso_size, disk_size);
+
+    if (!globals.bypass_security_code) {
+        if (!isatty(STDIN_FILENO)) {
+            ERR(ERRC_NoInput, NULL, "Cannot ask for confirmation; stdin is not a terminal, refusing to overwrite %s", disk_str);
+            close(iso);
+            close(disk);
+            return false;
+        }
+
+        if (!iso_confirm_write(iso_path, disk_str, disk_size)) {
+            iso_print_cancelled();
+            close(iso);
+            close(disk);
+            return true;
+        }
+    }
+
+    iso_progress_start(ISO_PHASE_WRITE, disk_str, iso_size);
     const uint64_t bytes_flashed = flash_iso(iso, disk, iso_size);
+    const double seconds = iso_progress_stop(bytes_flashed == iso_size);
     if (bytes_flashed != iso_size) {
         ERR(ERRC_IOError, NULL, "Failed to write iso to disk");
         return false;
@@ -172,10 +194,14 @@ bool iso_flasher(const char *iso_path, const char *disk_str) {
     }
 
     uint64_t bad_at = 0;
-    if (!verify(iso, disk, iso_size, &bad_at)) {
+    iso_progress_start(ISO_PHASE_VERIFY, disk_str, iso_size);
+    const bool verified = verify(iso, disk, iso_size, &bad_at);
+    iso_progress_stop(verified);
+    if (!verified) {
         ERR(ERRC_CorruptedData, NULL, "Verification failed at %llu", (unsigned long long)bad_at);
         return false;
     }
 
+    iso_print_done(iso_path, disk_str, iso_size, disk_size, seconds);
     return true;
 } 

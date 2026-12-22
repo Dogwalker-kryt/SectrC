@@ -17,7 +17,7 @@ static const char *square_color(size_t index) {
     return colors[index % ARRAY_COUNT(colors)];
 }
 
-static void format_duration(double seconds, char *buf, size_t buf_size) {
+void cl_format_duration(double seconds, char *buf, size_t buf_size) {
     const uint64_t total = (uint64_t)(seconds + 0.5);
 
     if (total < 60) snprintf(buf, buf_size, "%" PRIu64 "s", total);
@@ -89,7 +89,7 @@ static void print_partitions(const Vec *vec, const drive_mt *drive, size_t name_
     }
 }
 
-static void print_side(const char *label, const char *note, const char *note_color, const Vec *vec, const drive_mt *drive, uint64_t size) {
+void cl_print_side(const char *label, const char *note, const char *note_color, const Vec *vec, const drive_mt *drive, uint64_t size) {
     size_t name_width = 0;
     const size_t partitions = count_partitions(vec, drive, &name_width);
 
@@ -105,9 +105,9 @@ void cl_print_plan(const Vec *vec, const drive_mt *src, const drive_mt *dest, ui
     snprintf(dest_note, sizeof(dest_note), "becomes a copy of %s, its old data is replaced", src_name);
 
     printf("\n  %s%s▍ Clone%s  %s%s → %s%s\n\n", BOLD, PURPLE, RST, GRAY, src_name, dest_name, RST);
-    print_side("from", "only read, nothing on it changes", GRAY, vec, src, src_size);
+    cl_print_side("from", "only read, nothing on it changes", GRAY, vec, src, src_size);
     putchar('\n');
-    print_side("to", dest_note, YELLOW, vec, dest, dest_size);
+    cl_print_side("to", dest_note, YELLOW, vec, dest, dest_size);
 
     if (dest_size > src_size) {
         char rest[SIZE_STR_SIZE];
@@ -133,7 +133,7 @@ void cl_print_progress(uint64_t done, uint64_t total, double seconds) {
         const double speed = (double)done / seconds;
         char speed_str[SIZE_STR_SIZE], left_str[TIME_STR_SIZE];
         ui_format_size((uint64_t)speed, speed_str, sizeof(speed_str));
-        format_duration((double)(total - done) / speed, left_str, sizeof(left_str));
+        cl_format_duration((double)(total - done) / speed, left_str, sizeof(left_str));
         snprintf(speed_part, sizeof(speed_part), " · %s/s · %s left", speed_str, left_str);
     }
 
@@ -155,7 +155,7 @@ void cl_print_cancelled(void) {
 void cl_print_done(const char *src_path, const char *dest_path, uint64_t size, uint64_t dest_size, double seconds, bool replug_hint) {
     char size_str[SIZE_STR_SIZE], time_str[TIME_STR_SIZE], speed_str[SIZE_STR_SIZE];
     ui_format_size(size, size_str, sizeof(size_str));
-    format_duration(seconds, time_str, sizeof(time_str));
+    cl_format_duration(seconds, time_str, sizeof(time_str));
     ui_format_size(seconds > 0.0 ? (uint64_t)((double)size / seconds) : size, speed_str, sizeof(speed_str));
 
     putchar('\n');
