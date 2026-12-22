@@ -5,6 +5,7 @@
 #include "../Debug/sectr_err.h"
 #include "../sectr_helper/sectr_helper.h"
 #include "../disk_data/disk_data.h"
+#include "../security/permission.h"
 #include <sys/stat.h>
 #include <sys/param.h>
 #include <errno.h>
@@ -160,6 +161,11 @@ static bool disk_is_mounted(const char *disk_str) {
 bool iso_flasher(const char *iso_path, const char *disk_name) {
     if (unlikely(!iso_path || !disk_name)) {
         ERR(ERRC_DataUnavailable, NULL, "Missing iso path or disk");
+        return false;
+    }
+
+    if (!is_root()) {
+        ERR(ERRC_PermissionDenied, NULL, "This function requires root privileges. Please run with 'sudo'");
         return false;
     }
 
