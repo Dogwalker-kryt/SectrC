@@ -157,11 +157,14 @@ static bool disk_is_mounted(const char *disk_str) {
 }
 
 
-bool iso_flasher(const char *iso_path, const char *disk_str) {
-    if (unlikely(!iso_path || !disk_str)) {
+bool iso_flasher(const char *iso_path, const char *disk_name) {
+    if (unlikely(!iso_path || !disk_name)) {
         ERR(ERRC_DataUnavailable, NULL, "Missing iso path or disk");
         return false;
     }
+
+    char disk_str[PATH_MAX];
+    snprintf(disk_str, sizeof(disk_str), "%s%s", strchr(disk_name, '/') ? "" : "/dev/", disk_name);
 
     if (disk_is_mounted(disk_str)) return false;
 

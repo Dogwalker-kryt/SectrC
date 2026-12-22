@@ -6,4 +6,4 @@
 
 int32_t open_iso(const char *path);
 
-bool iso_flasher(const char *iso_path, const char *disk_str);
+bool iso_flasher(const char *iso_path, const char *disk_name);

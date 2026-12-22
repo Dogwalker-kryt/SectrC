@@ -100,6 +100,17 @@ static void test_refusals(void) {
     free(out);
 }
 
+static void test_disk_names(void) {
+    make_files(DISK_SIZE);
+    fake_clear();
+    CHECK(!iso_flasher(ISO_NAME, "fakedisk") && err_is(ERRC_IOError, "Failed to open /dev/fakedisk"), "a short name becomes /dev/<name>");
+    CHECK(!iso_flasher(ISO_NAME, "/dev/fakedisk") && err_is(ERRC_IOError, "Failed to open /dev/fakedisk"), "a full path stays as it is");
+
+    fake_add("/dev/fakedisk", "", "usb", "", "", "/media/me/STICK", DISK_SIZE);
+    CHECK(!iso_flasher(ISO_NAME, "fakedisk") && err_is(ERRC_DeviceBusy, "/dev/fakedisk is mounted"), "the mount check works with a short name");
+    CHECK(!iso_flasher(ISO_NAME, "/dev/fakedisk") && err_is(ERRC_DeviceBusy, "/dev/fakedisk is mounted"), "the mount check works with a full path");
+}
+
 static void test_mounted(void) {
     char *out = NULL;
     make_files(DISK_SIZE);
@@ -202,6 +213,7 @@ int main(void) {
     test_flash();
     test_refusals();
     test_mounted();
+    test_disk_names();
     test_verify_fails();
     test_confirm();
     test_cancel();
