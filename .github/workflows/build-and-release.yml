@@ -26,6 +26,9 @@ jobs:
           ./sectrc --version
           ./sectrc --help
 
+      - name: Tests
+        run: make test -j"$(nproc)"
+
   release:
     # Only release from pushes to master. Put "[no release]" in a commit
     # message to push without creating a new version.
