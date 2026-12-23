@@ -12,8 +12,8 @@ It is a lightweight rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sec
 </p>
 
 > [!WARNING]
-> SectrC is in **early development**. `--overwrite` and `--clone` **permanently destroy all data** on the target, and they are new and not widely tested.
-> Both refuse mounted devices and ask before they start, but always check the device names and keep backups.
+> SectrC is in **early development**. `--overwrite`, `--clone` and `--flash-iso` **permanently destroy all data** on the target, and they are new and not widely tested.
+> They refuse mounted devices and ask before they start, but always check the device names and keep backups.
 
 ---
 
@@ -30,6 +30,8 @@ It is a lightweight rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sec
 | Mount and unmount a partition | `sudo sectrc --mount sdb1:/mnt/usb`, `sudo sectrc --umount /mnt/usb` | ✅ |
 | Erase a disk or partition (secure discard, discard or zero fill) | `sudo sectrc --overwrite sdb` | ✅ |
 | Clone a disk or partition onto another one | `sudo sectrc --clone sdb:sdc` | ✅ |
+| Write an ISO to a USB stick, then verify it | `sudo sectrc --flash-iso linux.iso:sdb` | ✅ |
+| Read the partition table (MBR and GPT) straight from the disk | `sudo sectrc --part-table /dev/sda` | ✅ |
 | More operations from Sectr-ctl (formatting, encryption, …) | — | 🚧 planned |
 
 ## Screenshots
@@ -150,6 +152,8 @@ sectrc [options]
   --umount           -umnt  <path>       Unmount a folder (root)
   --overwrite        -ow    <disk-name>  Erase all data on a disk or partition (root)
   --clone            -cp    <src:dest>   Copy a disk or partition onto another one (root)
+  --flash-iso        -iso   <iso:disk>   Write an ISO to a disk and verify it (root)
+  --part-table       -pt    <disk-name>  Show the partition table of a disk (root)
 ```
 
 > [!IMPORTANT]
@@ -163,7 +167,7 @@ sectrc [options]
 
 Options with a value accept both `--opt value` and `--opt=value`.
 Options are handled from left to right, so `-y` has to come **before** the operation: `sudo ./sectrc -y -ow sdb`.
-You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both work).
+You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both work). Only `--part-table` needs the full path for now.
 
 ### Examples
 
@@ -188,6 +192,12 @@ sudo ./sectrc --umount /mnt/usb
 sudo ./sectrc --overwrite sdb
 sudo ./sectrc --clone sdb:sdc
 
+# Write an ISO to a USB stick (asks first)
+sudo ./sectrc --flash-iso linux.iso:sdb
+
+# Show the partition table of a disk
+sudo ./sectrc --part-table /dev/nvme0n1
+
 # Show the last 20 log lines
 ./sectrc -vl 20
 ```
@@ -200,7 +210,8 @@ sudo ./sectrc --clone sdb:sdc
 
 - `--overwrite` uses the first method the device supports: secure discard, discard, then writing zeros. A plain **discard does not guarantee** that the old data is gone; it depends on the drive.
 - `--clone` needs a target that is at least as big as the source. Afterwards both have the same UUIDs.
-- Both refuse devices that are mounted or otherwise in use, and they refuse to run without a terminal to ask on unless you pass `-y`.
+- `--flash-iso` copies the ISO byte for byte onto the disk, then reads it back and compares it. It only takes ISOs with a boot sector for USB, like most Linux ISOs. Windows ISOs usually need a special tool.
+- All of them refuse devices that are mounted or otherwise in use, and they refuse to run without a terminal to ask on unless you pass `-y`.
 
 ### Listing
 
@@ -236,6 +247,17 @@ Colors are turned off automatically when the output is piped or redirected, or w
 
 > Some fields, such as filesystem probing on unmounted devices, may need `sudo`.
 
+### Partition table
+
+`sectrc --part-table` reads the MBR or GPT from the disk itself instead of asking the kernel. It only reads and never writes (made-up values):
+
+```text
+  ● /dev/sda  GPT · 2 partitions
+       TYPE               NAME                    START        END       SIZE
+    ├─ EFI                EFI                  1.00 MiB    513 MiB    512 MiB
+    └─ Linux              root                  513 MiB    931 GiB    930 GiB
+```
+
 ## Logging
 
 Errors are written to **`~/.local/state/sectrc/log.txt`**, following the [XDG Base Directory spec](https://specifications.freedesktop.org/basedir-spec/latest/).
@@ -249,7 +271,7 @@ Read the log with `sectrc --view-logs` and clear it with `sectrc --clear-logs`.
 You never change version numbers by hand. Versions come from **git tags**, and CI creates the tags for you.
 
 1. Each push to `master` runs the [Build & Release](.github/workflows/build-and-release.yml) workflow.
-2. If the build passes, [`scripts/next-version.sh`](scripts/next-version.sh) looks at the commit messages since the last tag and picks the next [semantic version](https://semver.org):
+2. If the build and all tests pass, [`scripts/next-version.sh`](scripts/next-version.sh) looks at the commit messages since the last tag and picks the next [semantic version](https://semver.org):
 
    | Commit message | Bump | Example |
    |---|---|---|
@@ -284,7 +306,8 @@ src/
 ├── mount/            # --mount and --umount
 ├── overwriter/       # --overwrite
 ├── clone/            # --clone
-├── format/           # format and restore (work in progress, UI only)
+├── write_iso/        # --flash-iso
+├── part_table_reader/ # --part-table (MBR and GPT)
 ├── security/         # root check and confirmation prompt
 ├── ui/               # shared terminal output
 ├── Debug/            # error codes, ERR()/PERR() and the logger
@@ -305,7 +328,7 @@ scripts/next-version.sh
 
 - Follow [CODE_RULES.md](CODE_RULES.md).
 - Use [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `refactor:`, `docs:`, …) so the version bumps correctly.
-- Make sure `make` builds without errors and `make test` passes before you push. CI checks the build on every push and pull request.
+- Make sure `make` builds without errors and `make test` passes before you push. CI checks both on every push and pull request.
 
 ## Relationship to Sectr-ctl
 
