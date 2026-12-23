@@ -6,34 +6,21 @@
 #include "../security/permission.h"
 #include <errno.h>
 
-/**
- * @brief read %count from %bytes; %bytes is in little endian format
- * 
- * @param bytes 
- * @param count 
- * @return uint32_t 
- */
-static uint32_t read_le32u(const uint8_t *bytes, size_t count) {
+
+uint32_t read_le32u(const uint8_t *bytes, size_t count) {
     uint32_t value = 0;
     for (size_t i = count; i > 0; --i) value = value << 8 | bytes[i - 1];
     return value;
 }
 
-/**
- * @brief read %count from %bytes; %bytes is in little endian format
- * 
- * @param bytes 
- * @param count 
- * @return uint64_t 
- */
-static uint64_t read_le64u(const uint8_t *bytes, size_t count) {
+uint64_t read_le64u(const uint8_t *bytes, size_t count) {
     uint64_t value = 0;
     for (size_t i = count; i > 0; --i) value = value << 8 | bytes[i - 1];
     return value;
 }
 
 
-static pd_t *part_table(pd_t *partition_table, const uint8_t *entry) {
+pd_t *part_table(pd_t *partition_table, const uint8_t *entry) {
     if (unlikely(!partition_table || !entry)) return NULL;
     
     partition_table->type = entry[4];
@@ -43,7 +30,7 @@ static pd_t *part_table(pd_t *partition_table, const uint8_t *entry) {
     return partition_table;
 }
 
-static uint8_t *read_pt(fd_t fd, uint8_t *dest) {
+uint8_t *read_pt(fd_t fd, uint8_t *dest) {
     if (unlikely(fd < 0 || !dest)) return NULL;
 
     const ssize_t n = pread(fd, dest, PT_SIZE, (off_t)0);
@@ -53,14 +40,14 @@ static uint8_t *read_pt(fd_t fd, uint8_t *dest) {
 }
 
 
-static bool check_gpt(const uint8_t *entry) {
+bool check_gpt(const uint8_t *entry) {
     for (uint16_t i = 0; i < 4; ++i) {
         if (entry[446 + i * 16 + 4] == PT_TYPE_GPT) return true;
     }
     return false;
 }
 
-static gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
+gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
     if (unlikely(!parts || !count)) return NULL;
 
     uint8_t header[PT_SIZE];

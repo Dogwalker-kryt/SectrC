@@ -38,4 +38,39 @@ typedef struct {
     uint64_t sector_count;
 } gpt_part_t;
 
+
+/**
+ * @brief read %count from %bytes; %bytes is in little endian format
+ * 
+ * @param bytes 
+ * @param count 
+ * @return uint32_t 
+ */
+uint32_t read_le32u(const uint8_t *bytes, size_t count);
+
+/**
+ * @brief read %count from %bytes; %bytes is in little endian format
+ * 
+ * @param bytes 
+ * @param count 
+ * @return uint64_t 
+ */
+uint64_t read_le64u(const uint8_t *bytes, size_t count);
+
+
+pd_t *part_table(pd_t *partition_table, const uint8_t *entry);
+
+uint8_t *read_pt(fd_t fd, uint8_t *dest);
+
+bool check_gpt(const uint8_t *entry);
+
+gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count);
+
+
+/**
+ * @brief this is the function for the actual -pt feature for the argument with UI
+ * 
+ * @param disk 
+ * @return bool 
+ */
 bool partition_table_info(const char *disk);
