@@ -9,6 +9,13 @@
 const char *pt_type_name(uint8_t type);
 
 /**
- * @brief Prints the partitions of an MBR disk with type, start, end and size.
+ * @brief Name for a GPT partition type, e.g. "EFI". "Unknown" if it isn't in the list.
  */
-void pt_print_table(const char *disk, const pd_t *parts, size_t count);
+const char *gpt_type_name(const uint8_t type[GPT_TYPE_SIZE]);
+
+/**
+ * @brief Prints all partitions with type, start, end and size, on a GPT disk also their names.
+ *
+ * @param parts array of gpt_part_t if @p gpt is true, else of pd_t
+ */
+void pt_print_table(const char *disk, const void *parts, size_t count, bool gpt);

@@ -49,7 +49,7 @@ static void test_tables(void) {
     put_entry(sector, 0, 0x83, 2048, 102400);
     put_entry(sector, 2, 0x0C, 104448, 40960);
     CHECK(read_disk(sector, sizeof(sector), &out), "two partitions with an empty slot between them");
-    CHECK(strstr(out, "MBR · 2 entries") && strstr(out, "Linux") && strstr(out, "FAT32"), "both types: %s", out);
+    CHECK(strstr(out, "MBR · 2 partitions") && strstr(out, "Linux") && strstr(out, "FAT32"), "both types: %s", out);
     CHECK(strstr(out, "1.00 MiB") && strstr(out, "51.0 MiB") && strstr(out, "50.0 MiB") && strstr(out, "104448"), "start, end and size: %s", out);
     CHECK(count_of(out, "├─") == 1 && count_of(out, "└─") == 1, "one row each");
     free(out);
@@ -58,9 +58,57 @@ static void test_tables(void) {
     CHECK(read_disk(sector, sizeof(sector), &out) && strstr(out, "4.00 TiB"), "the biggest partition doesn't overflow: %s", out);
     free(out);
 
-    memset(sector + 446, 0, 64);
-    put_entry(sector, 0, 0xEE, 1, 204799);
-    CHECK(read_disk(sector, sizeof(sector), &out) && strstr(out, "GPT · 1 entry") && strstr(out, "placeholder"), "a GPT disk is named as one");
+}
+
+static void put_number(uint8_t *bytes, uint64_t value, size_t count) {
+    for (size_t i = 0; i < count; ++i) bytes[i] = (uint8_t)(value >> (8 * i));
+}
+
+static void put_gpt_entry(uint8_t *disk, size_t slot, const uint8_t *type, const char *name, uint64_t first, uint64_t last) {
+    uint8_t *entry = disk + 2 * PT_SIZE + slot * GPT_ENTRY_SIZE;
+    memcpy(entry, type, GPT_TYPE_SIZE);
+    put_number(entry + GPT_ENTRY_OFF_FIRST_SECTOR, first, 8);
+    put_number(entry + GPT_ENTRY_OFF_LAST_SECTOR, last, 8);
+    for (size_t i = 0; name[i]; ++i) entry[GPT_ENTRY_OFF_NAME + i * 2] = (uint8_t)name[i];
+}
+
+static void test_gpt(void) {
+    static const uint8_t linux_type[GPT_TYPE_SIZE] = {0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47, 0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4};
+    static const uint8_t other_type[GPT_TYPE_SIZE] = {1, 2, 3};
+    static uint8_t disk[2 * PT_SIZE + GPT_LIST_SIZE];
+    uint8_t *header = disk + PT_SIZE;
+    char *out = NULL;
+
+    put_entry(disk, 0, PT_TYPE_GPT, 1, 204799);
+    disk[510] = 0x55;
+    disk[511] = 0xAA;
+    memcpy(header, GPT_SIGNATURE, GPT_SIGNATURE_SIZE);
+    put_number(header + GPT_OFF_LIST_SECTOR, 2, 8);
+    put_number(header + GPT_OFF_ENTRY_COUNT, GPT_MAX_PARTS, 4);
+    put_number(header + GPT_OFF_ENTRY_SIZE, GPT_ENTRY_SIZE, 4);
+
+    CHECK(read_disk(disk, sizeof(disk), &out) && strstr(out, "GPT · 0 partitions"), "an empty GPT: %s", out);
+    free(out);
+
+    put_gpt_entry(disk, 0, linux_type, "root", 2048, 104447);
+    put_gpt_entry(disk, 5, other_type, "a\033[8mb", 104448, 145407);
+    CHECK(read_disk(disk, sizeof(disk), &out) && strstr(out, "GPT · 2 partitions"), "two GPT partitions: %s", out);
+    CHECK(strstr(out, "Linux ") && strstr(out, "root") && strstr(out, "50.0 MiB") && strstr(out, "Unknown") && strstr(out, "20.0 MiB"), "types, names and sizes: %s", out);
+    CHECK(strstr(out, "a?[8mb"), "escape codes in a name are not printed");
+    free(out);
+
+    for (size_t i = 0; i < GPT_MAX_PARTS; ++i) put_gpt_entry(disk, i, linux_type, "012345678901234567890123456789012345", 2048, 4095);
+    CHECK(read_disk(disk, sizeof(disk), &out) && strstr(out, "GPT · 128 partitions"), "a full list");
+    free(out);
+
+    CHECK(!read_disk(disk, sizeof(disk) - 1, &out) && err_is(ERRC_CorruptedData, "Failed to read the GPT"), "a list that is cut off");
+    free(out);
+    put_number(header + GPT_OFF_ENTRY_COUNT, 4096, 4);
+    CHECK(!read_disk(disk, sizeof(disk), &out) && err_is(ERRC_CorruptedData, "Failed to read the GPT"), "too many entries are refused");
+    free(out);
+    put_number(header + GPT_OFF_ENTRY_COUNT, GPT_MAX_PARTS, 4);
+    header[0] = 'X';
+    CHECK(!read_disk(disk, sizeof(disk), &out) && err_is(ERRC_CorruptedData, "Failed to read the GPT"), "a header without EFI PART");
     free(out);
 }
 
@@ -68,6 +116,7 @@ int main(void) {
     test_init();
     test_read_le();
     test_tables();
+    test_gpt();
     CHECK(!partition_table_info(test_path("missing")) && err_is(ERRC_IOError, "Failed to open"), "a missing disk");
     CHECK(strcmp(pt_type_name(0x82), "Linux swap") == 0 && strcmp(pt_type_name(0x99), "Unknown") == 0, "type names");
     return test_done("part_table");
