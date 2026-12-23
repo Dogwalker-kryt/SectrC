@@ -315,7 +315,7 @@ The two projects have different licenses: Sectr-ctl uses **GPL-3.0**, and SectrC
 
 ## AI use
 
-Parts of SectrC were written with AI (Claude): much of the UI, most of the tests and the logic of some features. The design, the base and the rest of the code are my own work.
+Parts of SectrC were written with AI (Claude): much of the UI, most of the tests and little of the logic of some features (only for clone and SMART). The design, the base and the rest of the code are my own work.
 
 ## License
 
