@@ -8,10 +8,10 @@ set -u
 BIN=$(realpath "$1")
 WORK=$(mktemp -d /tmp/sectrc-cli-XXXXXX)
 CONFIG="$WORK/home/.config/sectrc/config.conf"
-LOG="$WORK/state/sectrc/log.txt"
+LOG="$(dirname "$BIN")/log/log.txt"
 NAME=sectrc-test-nonexistent
 
-export HOME="$WORK/home" XDG_STATE_HOME="$WORK/state" NO_COLOR=1
+export HOME="$WORK/home" NO_COLOR=1
 mkdir -p "$(dirname "$CONFIG")"
 printf 'no_log=false\n' > "$CONFIG"
 
@@ -52,16 +52,33 @@ expect 1 "" -hl "$NAME"
 expect 1 "" -mnt "$NAME:$WORK/mnt"
 expect 1 "" -umnt "$WORK/not-mounted"
 
-expect 0 "No disk or partition matched '$NAME'" -vl
-expect 0 "Log cleared" -cl
-expect 0 "The log is empty" -vl
 expect 1 "logging is turned off" -sa -vl
+expect 1 "logging is turned off" -nc -sa -vl
+expect 1 "logging is turned off" -nc -sa -cl
 
-printf 'no_log=true\n' > "$CONFIG"
-expect 1 "logging is turned off" -vl
+# The test build logs to its own folder, never to /var/log/sectrc
+if [[ $EUID -eq 0 ]]; then
+    expect 0 "No disk or partition matched '$NAME'" -vl
+    expect 0 "Log cleared" -cl
+    expect 0 "The log is empty" -vl
+
+    rm -f "$LOG"
+    mkdir "$LOG"
+    expect 0 "this run is not logged" -v
+    expect 1 "logging is turned off" -vl
+    rmdir "$LOG"
+
+    printf 'no_log=true\n' > "$CONFIG"
+    expect 1 "logging is turned off" -vl
+else
+    expect 1 "requires root" -vl
+    expect 1 "requires root" -cl
+fi
+
+env -u HOME "$BIN" -v > /dev/null 2>&1 && passed=$((passed + 1)) || { failed=$((failed + 1)); echo "    FAIL  runs without HOME"; }
 
 rm -f "$CONFIG" "$LOG"
-rmdir "$WORK/home/.config/sectrc" "$WORK/home/.config" "$WORK/home" "$WORK/state/sectrc" "$WORK/state" "$WORK" 2>/dev/null
+rmdir "$WORK/home/.config/sectrc" "$WORK/home/.config" "$WORK/home" "$WORK" 2>/dev/null
 
 printf '  %-14s %4d checks   %s\n' "cli" "$((passed + failed))" "$([[ $failed -eq 0 ]] && echo ok || echo FAILED)"
 [[ $failed -eq 0 ]]

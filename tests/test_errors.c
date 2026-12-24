@@ -122,6 +122,20 @@ static void test_log(void) {
     CHECK(!view_logs(0) && err_is(ERRC_DataUnavailable, "logging is turned off"), "view without an open log");
     CHECK(!clear_logs() && err_is(ERRC_DataUnavailable, "logging is turned off"), "clear without an open log");
 
+    fake_root = false;
+    CHECK(!view_logs(0) && err_is(ERRC_PermissionDenied, "requires root"), "viewing the log needs root");
+    CHECK(!clear_logs() && err_is(ERRC_PermissionDenied, "requires root"), "clearing the log needs root");
+    fake_root = true;
+
+    globals.stand_alone = true;
+    CHECK(open_log_file() && !view_logs(0) && err_is(ERRC_DataUnavailable, "logging is turned off"), "--stand-alone turns off the open log too");
+    close_log_file();
+    globals.stand_alone = false;
+
+    char *built = build_log_path("log.txt");
+    CHECK(built && strcmp(built, LOG_DIR "/log.txt") == 0, "log path: '%s'", built);
+    free(built);
+
     capture_start(&capture, STDERR_FILENO);
     globals.log_path.path = NULL;
     const bool no_path = open_log_file();

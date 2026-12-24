@@ -1,19 +1,26 @@
 #!/usr/bin/env bash
 #
-# SectrC setup: installs dependencies, builds, and installs `sectr` for the current user.
+# SectrC setup: installs dependencies, builds, and installs `sectrc` for all users.
+# Run it as your normal user, NOT with sudo. The build runs as you, and the script
+# uses sudo itself for the steps that need root: installing packages, copying the
+# binary to /usr/local/bin and creating /var/log/sectrc.
 #
-#   ./setup.sh               install dependencies, build, install to ~/.local/bin
+#   ./setup.sh               install dependencies, build, install to /usr/local/bin
 #   ./setup.sh --skip-deps   build and install only
-#   ./setup.sh --uninstall   remove ~/.local/bin/sectr (keeps logs)
-#   ./setup.sh --purge       remove ~/.local/bin/sectr and all logs
+#   ./setup.sh --uninstall   remove /usr/local/bin/sectrc (keeps the log)
+#   ./setup.sh --purge       remove /usr/local/bin/sectrc and the log
 #
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "$0")")"
 
-BIN_NAME="sectr"
-BIN_DIR="$HOME/.local/bin"
-if [[ "${XDG_STATE_HOME:-}" == /* ]]; then STATE_DIR="$XDG_STATE_HOME/sectrc"; else STATE_DIR="$HOME/.local/state/sectrc"; fi
+BIN_NAME="sectrc"
+BIN_DIR="/usr/local/bin"
+LOG_DIR="/var/log/sectrc"
+
+# Older versions were installed here, as sectr
+OLD_BIN="$HOME/.local/bin/sectr"
+if [[ "${XDG_STATE_HOME:-}" == /* ]]; then OLD_LOG_DIR="$XDG_STATE_HOME/sectrc"; else OLD_LOG_DIR="$HOME/.local/state/sectrc"; fi
 
 # ───────────────────────────── styling ─────────────────────────────
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
@@ -80,8 +87,23 @@ run() {
     fi
 }
 
+SUDO=()
+need_sudo() {
+    [[ $EUID -eq 0 || ${#SUDO[@]} -gt 0 ]] && return
+    command -v sudo >/dev/null || die "sudo is required to $1" "Or run this script as root"
+    echo "        ${YLW}${B}sudo${R}${YLW} needs your password to $1:${R}"
+    sudo -v || die "sudo authentication failed"
+    SUDO=(sudo)
+}
+
+# Only removes the log itself and the folder if it is empty then.
+remove_log() {
+    local dir=$1; shift
+    if "$@" test -d "$dir"; then "$@" rm -f "$dir/log.txt"; "$@" rmdir --ignore-fail-on-non-empty "$dir"; ok "Removed the log in ${B}$dir${R}"; else info "No log in $dir"; fi
+}
+
 usage() {
-    sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
 }
 
@@ -97,17 +119,25 @@ for arg in "$@"; do
     esac
 done
 
+# With sudo the whole build would run as root and leave files here that you can't change.
+if [[ $EUID -eq 0 && "${SUDO_USER:-root}" != root ]]; then
+    die "Please run this without sudo: ./setup.sh $*" "It asks for your password itself when it needs root"
+fi
+
 VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo development)
 banner
 
 # ───────────────────────────── uninstall ─────────────────────────────
 if [[ $MODE != install ]]; then
     STEPS=1; step "Uninstalling"
-    if [[ -e "$BIN_DIR/$BIN_NAME" ]]; then rm -f "$BIN_DIR/$BIN_NAME"; ok "Removed ${B}$BIN_DIR/$BIN_NAME${R}"; else info "$BIN_DIR/$BIN_NAME is not installed"; fi
+    need_sudo "uninstall $BIN_NAME"
+    if [[ -e "$OLD_BIN" ]]; then rm -f "$OLD_BIN"; ok "Removed ${B}$OLD_BIN${R}"; fi
+    if [[ -e "$BIN_DIR/$BIN_NAME" ]]; then "${SUDO[@]}" rm -f "$BIN_DIR/$BIN_NAME"; ok "Removed ${B}$BIN_DIR/$BIN_NAME${R}"; else info "$BIN_DIR/$BIN_NAME is not installed"; fi
     if [[ $MODE == purge ]]; then
-        rm -rf "$STATE_DIR"; ok "Removed logs in ${B}$STATE_DIR${R}"
+        remove_log "$LOG_DIR" "${SUDO[@]}"
+        remove_log "$OLD_LOG_DIR"
     else
-        info "Logs kept in $STATE_DIR (use --purge to remove them)"
+        info "The log is kept in $LOG_DIR (use --purge to remove it)"
     fi
     echo; echo "  ${GRN}${B}Done.${R}"; echo
     exit 0
@@ -117,7 +147,6 @@ fi
 step "Checking your system"
 
 [[ "$(uname -s)" == Linux ]] || die "SectrC only runs on Linux" "Detected: $(uname -s)"
-[[ $EUID -ne 0 ]] || warn "Running as root: ${B}sectr${R} will be installed for root only ($BIN_DIR)"
 [[ -f Makefile && -d src ]] || die "Run this script from the SectrC repository" "Makefile or src/ not found in $(pwd)"
 
 DISTRO="unknown"
@@ -134,35 +163,29 @@ if [[ -n $PM ]]; then ok "Packages  ${B}$PM${R}"; else warn "No supported packag
 step "Installing dependencies"
 
 have_deps() {
-    command -v gcc >/dev/null && command -v g++ >/dev/null && command -v make sectrc >/dev/null &&
+    command -v gcc >/dev/null && command -v make >/dev/null &&
     command -v pkg-config >/dev/null && pkg-config --exists libcrypto libudev blkid
 }
 
 if [[ $SKIP_DEPS == 1 ]]; then
     info "Skipped (--skip-deps)"
 elif have_deps; then
-    ok "gcc, g++, make , OpenSSL, libudev, libblkid already installed"
+    ok "gcc, make, OpenSSL, libudev, libblkid already installed"
 else
     case "$PM" in
         apt-get) PKGS=(build-essential pkg-config libssl-dev libudev-dev libblkid-dev)
                  INSTALL=(apt-get install -y "${PKGS[@]}"); REFRESH=(apt-get update) ;;
-        dnf)     PKGS=(gcc gcc-c++ make pkgconf-pkg-config openssl-devel systemd-devel libblkid-devel)
+        dnf)     PKGS=(gcc make pkgconf-pkg-config openssl-devel systemd-devel libblkid-devel)
                  INSTALL=(dnf install -y "${PKGS[@]}"); REFRESH=() ;;
         pacman)  PKGS=(base-devel pkgconf openssl systemd-libs util-linux-libs)
                  INSTALL=(pacman -S --needed --noconfirm "${PKGS[@]}"); REFRESH=() ;;
-        zypper)  PKGS=(gcc gcc-c++ make pkg-config libopenssl-devel libudev-devel libblkid-devel)
+        zypper)  PKGS=(gcc make pkg-config libopenssl-devel libudev-devel libblkid-devel)
                  INSTALL=(zypper --non-interactive install "${PKGS[@]}"); REFRESH=() ;;
-        *) die "Cannot install dependencies automatically" "Install gcc, g++, make, pkg-config and the OpenSSL, libudev and libblkid dev packages, then run ./setup.sh --skip-deps" ;;
+        *) die "Cannot install dependencies automatically" "Install gcc, make, pkg-config and the OpenSSL, libudev and libblkid dev packages, then run ./setup.sh --skip-deps" ;;
     esac
 
     info "Packages: ${PKGS[*]}"
-    SUDO=()
-    if [[ $EUID -ne 0 ]]; then
-        command -v sudo >/dev/null || die "sudo is required to install packages" "Or run with --skip-deps after installing them yourself"
-        echo "        ${YLW}${B}sudo${R}${YLW} needs your password to install packages:${R}"
-        sudo -v || die "sudo authentication failed"
-        SUDO=(sudo)
-    fi
+    need_sudo "install packages"
     [[ ${#REFRESH[@]} -gt 0 ]] && run "Refreshing package lists" "${SUDO[@]}" "${REFRESH[@]}"
     run "Installing ${#PKGS[@]} packages with $PM" "${SUDO[@]}" "${INSTALL[@]}"
     have_deps || die "Dependencies still missing after install" "Check the packages above and run ./setup.sh --skip-deps"
@@ -180,11 +203,16 @@ ok "Binary    ${B}$(du -h sectrc | cut -f1)${R}  ${GRY}$(./sectrc --no-color --v
 # ───────────────────────────── 4. install ─────────────────────────────
 step "Installing"
 
-mkdir -p "$BIN_DIR" "$STATE_DIR"
-chmod 700 "$STATE_DIR"
-install -m 755 sectrc "$BIN_DIR/$BIN_NAME"
-ok "Installed ${B}${BIN_DIR/#$HOME/\~}/$BIN_NAME${R}"
-ok "Log file  ${B}${STATE_DIR/#$HOME/\~}/log.txt${R}"
+need_sudo "install to $BIN_DIR"
+"${SUDO[@]}" install -d -m 755 "$BIN_DIR"
+"${SUDO[@]}" install -m 755 sectrc "$BIN_DIR/$BIN_NAME"
+"${SUDO[@]}" install -d -m 700 "$LOG_DIR"
+ok "Installed ${B}$BIN_DIR/$BIN_NAME${R}"
+ok "Log file  ${B}$LOG_DIR/log.txt${R}"
+
+# The shell may search ~/.local/bin first and would keep starting the old version.
+if [[ -e "$OLD_BIN" ]]; then rm -f "$OLD_BIN"; ok "Removed the old version in ${B}$OLD_BIN${R}"; fi
+if [[ -e "$OLD_LOG_DIR/log.txt" ]]; then info "Your old log is still in $OLD_LOG_DIR"; fi
 
 PATH_OK=1
 case ":$PATH:" in *":$BIN_DIR:"*) ;; *) PATH_OK=0 ;; esac
@@ -198,18 +226,13 @@ echo "  ${GRN}╭─────────────────────
 echo "  ${GRN}│${R}  ${GRN}${B}$(pad "✔  SectrC is installed!" 46)${R}  ${GRN}│${R}"
 echo "  ${GRN}├──────────────────────────────────────────────────┤${R}"
 row "version" "$VERSION"
-row "binary"  "${BIN_DIR/#$HOME/\~}/$BIN_NAME"
-row "logs"    "${STATE_DIR/#$HOME/\~}/log.txt"
+row "binary"  "$BIN_DIR/$BIN_NAME"
+row "log"     "$LOG_DIR/log.txt"
 echo "  ${GRN}╰──────────────────────────────────────────────────╯${R}"
 echo
 
 if [[ $PATH_OK == 0 ]]; then
-    warn "${B}${BIN_DIR/#$HOME/\~}${R} is not in your PATH. Add it with:"
-    case "${SHELL##*/}" in
-        fish) echo "        ${CYN}fish_add_path ~/.local/bin${R}" ;;
-        zsh)  echo "        ${CYN}echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc && source ~/.zshrc${R}" ;;
-        *)    echo "        ${CYN}echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.bashrc && source ~/.bashrc${R}" ;;
-    esac
+    warn "${B}$BIN_DIR${R} is not in your PATH, start it with ${B}$BIN_DIR/$BIN_NAME${R}"
     echo
 fi
 

@@ -61,7 +61,11 @@ version:
 
 FORCE:
 
-.PHONY: all debug clean run run_debug version test test-bugs FORCE
+# Debian package: sectrc_<version>_<arch>.deb
+deb: $(TARGET_SECTRC)
+	./scripts/build-deb.sh '$(VERSION)'
+
+.PHONY: all debug clean run run_debug version deb test test-bugs FORCE
 
 # Debug build
 $(DEBUG_BUILD_DIR)/%.o: $(SRC_DIR)/%.c
@@ -76,7 +80,7 @@ debug: $(patsubst $(SRC_DIR)/%.c,$(DEBUG_BUILD_DIR)/%.o,$(SRCS))
 # swap in fake drives, so no real disk is ever opened, mounted or written.
 TEST_DIR := tests
 TEST_BUILD_DIR := build_test
-TEST_CFLAGS := -Wall -Wextra -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -pthread -MMD -MP
+TEST_CFLAGS := -Wall -Wextra -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -pthread -MMD -MP -DLOG_DIR='"$(CURDIR)/$(TEST_BUILD_DIR)/log"'
 TEST_LDFLAGS := -fsanitize=address,undefined -lcrypto -ludev -lblkid -pthread
 TEST_WRAPS := -Wl,--wrap=get_physical_disk_info,--wrap=open,--wrap=ioctl,--wrap=fstat,--wrap=mount,--wrap=umount
 TEST_LIB := $(TEST_BUILD_DIR)/libsectrc.a

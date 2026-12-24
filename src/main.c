@@ -1,5 +1,6 @@
 #include "sectr_helper/sectr_helper.h"
 #include "Debug/sectr_err.h"
+#include "Debug/sectr_warn.h"
 #include "arg_parser/arg_pars.h"
 #include "read_sys_fs/read_sys_fs.h"
 #include "disk_data/disk_data.h"
@@ -16,6 +17,7 @@
 #include "mount/mount.h"
 #include "write_iso/iso_to_disk.h"
 #include "part_table_reader/ptreader.h"
+#include "security/permission.h"
 
 #ifndef SECTRC_VERSION
 #define SECTRC_VERSION "development"
@@ -64,7 +66,7 @@ static bool handle_help(const char *value, void *context) {
     print_example("-cp sda:sdb", "clone sda onto sdb (asks first, needs sudo)");
     print_example("-i nvme0n1", "I/O stats of a disk since boot");
     print_example("-hl nvme0n1", "SMART health of a disk (needs sudo)");
-    print_example("-vl 20", "last 20 log lines");
+    print_example("-vl 20", "last 20 log lines (needs sudo)");
 
     
     printf("\n  %sColor: %s\n  Stand-alone: %s", GRAY, globals.no_color ? "false" : "true", globals.stand_alone ? "true" : "false");
@@ -264,9 +266,9 @@ int main(int argc, char **argv) {
 
     if (!isatty(STDOUT_FILENO) || getenv("NO_COLOR")) globals.no_color = true;
 
-    if (!globals.no_log && !globals.stand_alone) {
-        if (unlikely(!open_log_file())) goto _EXIT_FAILIURE;
-        atexit(close_log_file);
+    if (!globals.no_log && !globals.stand_alone && is_root()) {
+        if (likely(make_log_dir() && open_log_file())) atexit(close_log_file);
+        else WARN("Couldnt open %s, this run is not logged", LOG_DIR "/log.txt");
     }
 
     if (unlikely(argc < 2)) {

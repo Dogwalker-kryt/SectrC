@@ -1,6 +1,7 @@
 #include "sectr_helper.h"
 #include "../Debug/sectr_err.h"
 #include "../ui/ui.h"
+#include "../security/permission.h"
 #include <inttypes.h>
 
 char *device_basename(const char *device_name, char *buf, size_t buf_size) {
@@ -52,8 +53,13 @@ const drive_mt *find_mounted(const Vec *vec, const drive_mt *target) {
 }
 
 bool clear_logs(void) {
-    if (unlikely(!globals.log_path.fd)) {
-        ERR(ERRC_DataUnavailable, "Cannot clear logs", "logging is turned off (--stand-alone or no_log in the config)");
+    if (!globals.stand_alone && !is_root()) {
+        ERR(ERRC_PermissionDenied, NULL, "Clearing the log requires root privileges. Please run with 'sudo'");
+        return false;
+    }
+
+    if (unlikely(globals.stand_alone || !globals.log_path.fd)) {
+        ERR(ERRC_DataUnavailable, "Cannot clear logs", "logging is turned off (--stand-alone, no_log in the config or no log file)");
         return false;
     }
 
@@ -88,8 +94,13 @@ static void print_log_line(const char *line) {
 }
 
 bool view_logs(size_t lines_to_count) {
-    if (unlikely(!globals.log_path.fd)) {
-        ERR(ERRC_DataUnavailable, "Cannot view logs", "logging is turned off (--stand-alone or no_log in the config)");
+    if (!globals.stand_alone && !is_root()) {
+        ERR(ERRC_PermissionDenied, NULL, "Reading the log requires root privileges. Please run with 'sudo'");
+        return false;
+    }
+
+    if (unlikely(globals.stand_alone || !globals.log_path.fd)) {
+        ERR(ERRC_DataUnavailable, "Cannot view logs", "logging is turned off (--stand-alone, no_log in the config or no log file)");
         return false;
     }
 

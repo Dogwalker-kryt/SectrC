@@ -3,6 +3,11 @@
 #include "defs.h"
 #include "path/sectr_path.h"
 
+/* Only root can write here, so nobody else can swap the log for a link. The tests use their own folder. */
+#ifndef LOG_DIR
+#define LOG_DIR "/var/log/sectrc"
+#endif
+
 typedef struct globals_t {
     bool bypass_security_code;
     bool no_log;
@@ -17,7 +22,9 @@ extern globals_t globals;
 
 void globals_set_ptr_fd(FILE **dest, FILE *src);
 
-char *build_state_path(const char *file);
+bool make_log_dir(void);
+
+char *build_log_path(const char *file);
 
 char *build_config_path(const char *file);
 
@@ -27,7 +34,7 @@ __always_inline void set_globals(void) {
     globals.no_color = false;
     globals.stand_alone = false;
 
-    char *log = build_state_path("log.txt");
+    char *log = build_log_path("log.txt");
     char *cfg = build_config_path("config.conf");
 
     globals.log_path.path = log;

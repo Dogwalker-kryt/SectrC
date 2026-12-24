@@ -24,7 +24,7 @@ It is a lightweight rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sec
 | List disks and partitions (model, vendor, bus, serial, size, filesystem, UUID, label, mountpoint) | `sectrc --list` | ✅ |
 | Filter the list to one disk or partition | `sectrc --list sda` | ✅ |
 | SHA-256 fingerprint of a drive's metadata | `sectrc --fingerprint nvme0n1` | ✅ |
-| Built-in log viewer and log cleaner | `sectrc --view-logs`, `sectrc --clear-logs` | ✅ |
+| Built-in log viewer and log cleaner | `sudo sectrc --view-logs`, `sudo sectrc --clear-logs` | ✅ |
 | I/O statistics of a disk or partition since boot | `sectrc --info sda` | ✅ |
 | SMART health of SATA and NVMe disks, with a verdict | `sudo sectrc --health nvme0n1` | ✅ |
 | Mount and unmount a partition | `sudo sectrc --mount sdb1:/mnt/usb`, `sudo sectrc --umount /mnt/usb` | ✅ |
@@ -65,20 +65,35 @@ cd SectrC
 ./setup.sh
 ```
 
+> [!NOTE]
+> Run it as your normal user, **not** with `sudo ./setup.sh`. The script uses `sudo` itself (and asks for your password) for the steps that need root: installing packages, copying the binary to `/usr/local/bin` and creating `/var/log/sectrc`. The build runs without root.
+
 The script:
 
-1. detects your distro and installs the build dependencies (apt, dnf, pacman or zypper; it asks for your `sudo` password)
+1. detects your distro and installs the build dependencies (apt, dnf, pacman or zypper)
 2. compiles and links SectrC
-3. installs the binary as **`~/.local/bin/sectr`** (the examples below use `sectrc`, the name of the release binary)
-4. creates the log folder **`~/.local/state/sectrc/`**
+3. installs the binary as **`/usr/local/bin/sectrc`**
+4. creates the log folder **`/var/log/sectrc/`**
+5. removes an older version from `~/.local/bin/sectr`, if there is one
 
 | Option | What it does |
 |---|---|
 | `./setup.sh --skip-deps` | Build and install only, without touching system packages |
-| `./setup.sh --uninstall` | Remove `~/.local/bin/sectr`, keep the logs |
-| `./setup.sh --purge` | Remove the binary **and** the logs |
+| `./setup.sh --uninstall` | Remove `/usr/local/bin/sectrc`, keep the log |
+| `./setup.sh --purge` | Remove the binary **and** the log |
 
-If `~/.local/bin` is not in your `PATH`, the script tells you the line to add to your shell config.
+### Install the .deb (Debian / Ubuntu)
+
+For Ubuntu 24.04 or newer and Debian 13 or newer, x86-64. Download `sectrc_<version>_amd64.deb` from the [latest release](https://github.com/Dogwalker-kryt/SectrC/releases/latest), then:
+
+```sh
+sudo apt install ./sectrc_*_amd64.deb
+```
+
+This also installs the libraries it needs. Remove it with `sudo apt remove sectrc`, or with `sudo apt purge sectrc` to delete the log too.
+
+> [!NOTE]
+> Use either the `.deb` or `setup.sh`, not both. The package installs to `/usr/bin`, and your shell usually finds the version from `setup.sh` in `/usr/local/bin` first. Run `./setup.sh --uninstall` before you switch to the `.deb`.
 
 ### Download a release
 
@@ -104,7 +119,7 @@ sudo apt install build-essential libssl-dev libudev-dev libblkid-dev
 
 ```sh
 # Fedora
-sudo dnf install gcc gcc-c++ make openssl-devel systemd-devel libblkid-devel
+sudo dnf install gcc make openssl-devel systemd-devel libblkid-devel
 # Arch
 sudo pacman -S base-devel openssl systemd-libs util-linux-libs
 ```
@@ -125,6 +140,7 @@ make sectrc     # builds ./sectrc
 | `make` | The same build under the short development name → `./ox` |
 | `make debug` | Debug build with symbols, `-O0` → `./ox_debug` |
 | `make run` / `make run_debug` | Build, then run |
+| `make deb` | Build the Debian package → `./sectrc_<version>_<arch>.deb` |
 | `make version` | Print the version that will be built into the binary |
 | `make test` | Build everything with ASan + UBSan and run all tests (fake drives only, needs no root) |
 | `make test-bugs` | Check the known bugs; it fails until they are fixed |
@@ -142,8 +158,8 @@ sectrc [options]
   --stand-alone      -sa                 Disable config loading and logging (must be the first argument)
   --no-config        -ncfg               Disable config loading (must be the first argument)
   --bypass-security  -y                  Skip the "are you sure" questions
-  --view-logs        -vl    [lines]      Show the log (all lines, or the last N)
-  --clear-logs       -cl                 Clear the log file
+  --view-logs        -vl    [lines]      Show the log, all lines or the last N (root)
+  --clear-logs       -cl                 Clear the log file (root)
   --list             -l     [disk-name]  List disks, or only one disk / partition
   --fingerprint      -fp    <disk-name>  Show a SHA-256 fingerprint of a drive
   --info             -i     <disk-name>  Show I/O statistics since boot
@@ -199,12 +215,11 @@ sudo ./sectrc --flash-iso linux.iso:sdb
 sudo ./sectrc --part-table /dev/nvme0n1
 
 # Show the last 20 log lines
-./sectrc -vl 20
+sudo ./sectrc -vl 20
 ```
 
 > [!NOTE]
-> `sudo` usually does not search `~/.local/bin`. If you installed with `setup.sh`, use the full path:
-> `sudo ~/.local/bin/sectr --health nvme0n1`
+> If `sudo` can't find `sectrc`, use the full path: `sudo /usr/local/bin/sectrc --health nvme0n1`
 
 ### Destructive operations
 
@@ -260,11 +275,11 @@ Colors are turned off automatically when the output is piped or redirected, or w
 
 ## Logging
 
-Errors are written to **`~/.local/state/sectrc/log.txt`**, following the [XDG Base Directory spec](https://specifications.freedesktop.org/basedir-spec/latest/).
-If `$XDG_STATE_HOME` is set, `$XDG_STATE_HOME/sectrc/log.txt` is used instead.
-The folder is created automatically on first run. Runs with `sudo` normally use root's log (`/root/.local/state/sectrc/log.txt`).
+Everything SectrC does with `sudo` is logged to **`/var/log/sectrc/log.txt`**: erasing, cloning, mounting and all errors.
+Only root can read or change that folder, so no other program can tamper with the log. Runs without `sudo` are not logged.
+The folder is created automatically. If the log file can't be opened, SectrC prints a warning and runs without logging.
 
-Read the log with `sectrc --view-logs` and clear it with `sectrc --clear-logs`.
+Read the log with `sudo sectrc --view-logs` and clear it with `sudo sectrc --clear-logs`.
 
 ## Versioning
 

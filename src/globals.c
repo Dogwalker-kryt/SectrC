@@ -14,44 +14,18 @@ void globals_set_ptr_fd(FILE **dest, FILE *src) {
     *dest = src;
 }
 
-static bool make_dirs(char *path) {
-    for (char *p = path + 1; *p; ++p) {
-        if (*p != '/') continue;
-        *p = '\0';
-        bool ok = mkdir(path, 0700) == 0 || errno == EEXIST;
-        *p = '/';
-        if (!ok) return false;
-    }
-    return mkdir(path, 0700) == 0 || errno == EEXIST;
+bool make_log_dir(void) {
+    return mkdir(LOG_DIR, 0700) == 0 || errno == EEXIST;
 }
 
-char *build_state_path(const char *file) {
-    const char *xdg = getenv("XDG_STATE_HOME");
-    const char *home = getenv("HOME");
-
+char *build_log_path(const char *file) {
     char *path_buffer = (char*)malloc(PATH_MAX);
     if (path_buffer == NULL) {
-        ERR(ERRC_AllocationFault, NULL, "failed to build state path; malloc() failed");
+        ERR(ERRC_AllocationFault, NULL, "failed to build log path; malloc() failed");
         return NULL;
     }
 
-    int n;
-    if (xdg && xdg[0] == '/') n = snprintf(path_buffer, PATH_MAX, "%s/sectrc", xdg);
-    else if (home && home[0] == '/') n = snprintf(path_buffer, PATH_MAX, "%s/.local/state/sectrc", home);
-    else n = -1;
-
-    if (n < 0 || (size_t)n >= PATH_MAX || !make_dirs(path_buffer)) {
-        free(path_buffer);
-        return NULL;
-    }
-
-    size_t dir_len = (size_t)n;
-    n = snprintf(path_buffer + dir_len, PATH_MAX - dir_len, "/%s", file);
-    if (n < 0 || (size_t)n >= PATH_MAX - dir_len) {
-        free(path_buffer);
-        return NULL;
-    }
-
+    snprintf(path_buffer, PATH_MAX, "%s/%s", LOG_DIR, file);
     return path_buffer;
 }
 

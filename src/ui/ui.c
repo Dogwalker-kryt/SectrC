@@ -1,7 +1,7 @@
 #include "ui.h"
 #include <inttypes.h>
 
-const char *ui_program_name = "sectr";
+const char *ui_program_name = "sectrc";
 
 #define BANNER_LINES 3
 

@@ -18,6 +18,7 @@ config.json
 
 # Release archives
 *.tar.gz
+*.deb
 
 # Editor / OS
 /.vscode/*

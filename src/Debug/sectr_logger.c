@@ -1,17 +1,10 @@
 #include "sectr_logger.h"
 
 bool open_log_file(void) {
-    if (globals.log_path.path == NULL) {
-        fprintf(stderr, "Failed to determine the log file path\n");
-        return false;
-    }
+    if (globals.log_path.path == NULL) return false;
 
     FILE *log_file = fopen(globals.log_path.path, "a+");
-
-    if (log_file == NULL) {
-        fprintf(stderr, "Failed to open file: %s%s%s\n", BOLD, globals.log_path.path, RST);
-        return false;
-    }
+    if (log_file == NULL) return false;
 
     globals_set_ptr_fd(&globals.log_path.fd, log_file);
     return true;

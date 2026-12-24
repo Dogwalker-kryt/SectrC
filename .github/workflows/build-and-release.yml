@@ -29,6 +29,15 @@ jobs:
       - name: Tests
         run: make test -j"$(nproc)"
 
+      - name: Debian package
+        run: |
+          make deb
+          sudo apt-get install -y ./sectrc_*.deb
+          /usr/bin/sectrc --version
+          sudo /usr/bin/sectrc --view-logs
+          sudo apt-get purge -y sectrc
+          test ! -e /usr/bin/sectrc && test ! -e /var/log/sectrc
+
   release:
     # Only release from pushes to master. Put "[no release]" in a commit
     # message to push without creating a new version.
@@ -69,6 +78,7 @@ jobs:
           make sectrc -j"$(nproc)"
           ./sectrc --version
           tar -czf "sectrc-${{ steps.version.outputs.version }}-linux-x86_64.tar.gz" sectrc README.md LICENSE
+          make deb
 
       - name: Create GitHub release
         if: steps.version.outputs.new == 'true'
@@ -77,5 +87,6 @@ jobs:
         run: |
           gh release create "${{ steps.version.outputs.version }}" \
             "sectrc-${{ steps.version.outputs.version }}-linux-x86_64.tar.gz" \
+            sectrc_*.deb \
             --title "SectrC ${{ steps.version.outputs.version }}" \
             --generate-notes
