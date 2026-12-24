@@ -142,14 +142,11 @@ static bool verify(fd_t iso, fd_t disk, uint64_t size, uint64_t *bad_at) {
  * @return bool 
  */
 static bool disk_is_mounted(const char *disk_str) {
-    char name[DEVICE_NAME_SIZE];
-    if (!device_basename(disk_str, name, sizeof(name))) return false;
-
     Vec vec;
     if (!vec_init(&vec, 8, sizeof(drive_mt))) return true;
     if (!get_physical_disk_info(&vec)) { vec_free(&vec); return true; }
 
-    const drive_mt *disk = find_drive(&vec, name);
+    const drive_mt *disk = find_drive(&vec, disk_str);
     const drive_mt *mounted = disk ? find_mounted(&vec, disk) : NULL;
     if (mounted) ERR(ERRC_DeviceBusy, NULL, "%s is mounted at %s, unmount it first", mounted->name, mounted->mountpoint);
 

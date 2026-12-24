@@ -248,6 +248,10 @@ static void test_disk_health(void) {
     CHECK(!ok && err_is(ERRC_InvalidDevice, "only SATA and NVMe"), "USB is not supported");
     free(out);
 
+    out = run_health("/home/me/sda", &ok);
+    CHECK(!ok && err_is(ERRC_DeviceNotFound, "/home/me/sda"), "a file named like the disk");
+    free(out);
+
     out = run_health("sectrc-test-nonexistent", &ok);
     CHECK(!ok && err_is(ERRC_DeviceNotFound, "sectrc-test-nonexistent"), "unknown name");
     free(out);

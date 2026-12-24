@@ -109,6 +109,7 @@ static void test_disk_names(void) {
     fake_add("/dev/fakedisk", "", "usb", "", "", "/media/me/STICK", DISK_SIZE);
     CHECK(!iso_flasher(ISO_NAME, "fakedisk") && err_is(ERRC_DeviceBusy, "/dev/fakedisk is mounted"), "the mount check works with a short name");
     CHECK(!iso_flasher(ISO_NAME, "/dev/fakedisk") && err_is(ERRC_DeviceBusy, "/dev/fakedisk is mounted"), "the mount check works with a full path");
+    CHECK(!iso_flasher(ISO_NAME, "/home/me/fakedisk") && err_is(ERRC_IOError, "Failed to open /home/me/fakedisk"), "a file named like the disk");
 }
 
 static void test_mounted(void) {

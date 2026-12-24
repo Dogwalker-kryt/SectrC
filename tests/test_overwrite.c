@@ -89,6 +89,11 @@ static void test_refusals(void) {
 
     CHECK(!overwrite("sectrc-test-nonexistent", &out) && err_is(ERRC_DeviceNotFound, "sectrc-test-nonexistent"), "unknown name");
     free(out);
+    make_disk(DISK_SIZE);
+    globals.bypass_security_code = true;
+    CHECK(!overwrite("/home/me/fakedisk", &out) && err_is(ERRC_DeviceNotFound, "/home/me/fakedisk"), "a file named like the disk");
+    free(out);
+    CHECK(disk_untouched(), "the disk with the same name is not written");
     CHECK(!overwrite("", &out) && err_is(ERRC_InvalidInput, "not a valid disk name"), "empty name");
     free(out);
 

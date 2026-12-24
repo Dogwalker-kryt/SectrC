@@ -11,6 +11,12 @@
    Returns buf, or NULL (buf = "") if there is no name or it doesn't fit. */
 char *device_basename(const char *device_name, char *buf, size_t buf_size);
 
+/**
+ * @brief Checks if @p wanted (from the user) means the device @p device ("/dev/sda").
+ * Without a '/' only the name counts ("sda"), with one it has to be the exact path, so "/home/me/sda" is not the disk sda.
+ */
+bool device_matches(const char *device, const char *wanted);
+
 const drive_mt *find_drive(const Vec *vec, const char *wanted);
 
 /**

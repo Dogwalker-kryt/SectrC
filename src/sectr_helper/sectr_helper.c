@@ -20,12 +20,22 @@ char *device_basename(const char *device_name, char *buf, size_t buf_size) {
     return buf;
 }
 
+bool device_matches(const char *device, const char *wanted) {
+    size_t length = strlen(wanted);
+    while (length > 0 && wanted[length - 1] == '/') --length;
+    if (length == 0) return false;
+
+    const char *slash = strrchr(device, '/');
+    const bool wanted_is_path = memchr(wanted, '/', length) != NULL;
+    const char *name = slash && !wanted_is_path ? slash + 1 : device;
+    return strlen(name) == length && memcmp(name, wanted, length) == 0;
+}
+
 const drive_mt *find_drive(const Vec *vec, const char *wanted) {
     const drive_mt *drives = vec->data;
-    char name[DEVICE_NAME_SIZE];
 
     for (uint32_t i = 0; i < vec->element_count; ++i) {
-        if (device_basename(drives[i].name, name, sizeof(name)) && strcmp(name, wanted) == 0) return &drives[i];
+        if (device_matches(drives[i].name, wanted)) return &drives[i];
     }
     return NULL;
 }

@@ -84,7 +84,7 @@ void iso_print_plan(const char *iso_path, const char *disk_path, uint64_t iso_si
 
     Vec vec;
     const bool has_vec = vec_init(&vec, 8, sizeof(drive_mt));
-    const drive_mt *disk = has_vec && get_physical_disk_info(&vec) ? find_drive(&vec, disk_name) : NULL;
+    const drive_mt *disk = has_vec && get_physical_disk_info(&vec) ? find_drive(&vec, real_disk) : NULL;
 
     if (disk) {
         cl_print_side("to", "gets overwritten, everything on it is lost", YELLOW, &vec, disk, disk_size);

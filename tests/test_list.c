@@ -48,6 +48,10 @@ static void test_details(void) {
     CHECK(found && count_of(out, "●") == 3, "a disk shows itself and its partitions");
     free(out);
 
+    out = list("/home/me/sda", &found);
+    CHECK(!found && out[0] == '\0', "a file named like the disk: '%s'", out);
+    free(out);
+
     out = list("sdz", &found);
     CHECK(!found, "unknown name");
     free(out);

@@ -163,9 +163,9 @@ bool disk_mount(const char *disk_name, const char *mountpoint) {
         goto _exit_failure;
     }
 
-    const drive_mt *drive = find_drive(&vec, basename);
+    const drive_mt *drive = find_drive(&vec, disk_name);
     if (!drive) {
-        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s'", basename);
+        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s'", disk_name);
         goto _exit_failure;
     }
 

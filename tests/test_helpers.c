@@ -27,6 +27,11 @@ static void test_find(void) {
     CHECK(find_drive(&fake_vec, "sdb") == &drives[3], "finds a disk by name");
     CHECK(find_drive(&fake_vec, "sd") == NULL, "no prefix matching");
     CHECK(find_drive(&fake_vec, "sdz") == NULL, "unknown name");
+    CHECK(find_drive(&fake_vec, "") == NULL && find_drive(&fake_vec, "/") == NULL, "no name");
+
+    CHECK(find_drive(&fake_vec, "/dev/sda1") == &drives[1] && find_drive(&fake_vec, "/dev/sda1//") == &drives[1] && find_drive(&fake_vec, "sda1/") == &drives[1], "path and trailing slashes");
+    const char *others[] = {"/home/me/sda1", "./sda1", "backup/sda1", "/sda1", "dev/sda1", "/dev/disk/by-label/sda1", "/dev/../tmp/sda1"};
+    for (size_t i = 0; i < ARRAY_COUNT(others); ++i) CHECK(find_drive(&fake_vec, others[i]) == NULL, "'%s' is not /dev/sda1", others[i]);
 
     CHECK(find_mounted(&fake_vec, &drives[0]) == &drives[1], "disk with a mounted partition");
     CHECK(find_mounted(&fake_vec, &drives[2]) == NULL, "swap is not in the mount table");

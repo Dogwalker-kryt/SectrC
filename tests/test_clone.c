@@ -158,6 +158,13 @@ static void test_disk_clone(void) {
     CHECK(files_equal_at(src_disk, dest_disk, 0, SRC_SIZE), "target matches the source");
 
     make_disks(DEST_SIZE);
+    CHECK(!clone("/home/me/dstdisk", src_disk, &out) && err_is(ERRC_DeviceNotFound, "'/home/me/dstdisk' (target)"), "a file named like the target disk");
+    free(out);
+    CHECK(!clone(dest_disk, "./srcdisk", &out) && err_is(ERRC_DeviceNotFound, "'./srcdisk' (source)"), "a file named like the source disk");
+    free(out);
+    CHECK(dest_untouched() && src_untouched(), "nothing written to the real disks");
+
+    make_disks(DEST_SIZE);
     globals.bypass_security_code = false;
     CHECK(!clone(dest_disk, src_disk, &out) && err_is(ERRC_NoInput, "stdin is not a terminal"), "no terminal to ask on");
     free(out);

@@ -144,6 +144,8 @@ static void test_disk_mount(void) {
     free(out);
     CHECK(!run_mount("sectrc-test-nonexistent", mountpoint, &out) && err_is(ERRC_DeviceNotFound, "sectrc-test-nonexistent"), "unknown name");
     free(out);
+    CHECK(!run_mount("/home/me/sdx1", mountpoint, &out) && err_is(ERRC_DeviceNotFound, "/home/me/sdx1"), "a file named like the partition");
+    free(out);
 
     fake_root = false;
     CHECK(!run_mount("sdx1", mountpoint, &out) && err_is(ERRC_PermissionDenied, "root"), "needs root");

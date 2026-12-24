@@ -29,6 +29,7 @@ static void test_errors(void) {
     add_stick();
 
     CHECK(!fingerprint_disk("sdz", hash) && err_is(ERRC_DeviceNotFound, "sdz"), "unknown name");
+    CHECK(!fingerprint_disk("/home/me/sdx", hash) && err_is(ERRC_DeviceNotFound, "/home/me/sdx"), "a file named like the disk");
     CHECK(!fingerprint_disk("", hash) && err_is(ERRC_InvalidInput, "A disk name"), "empty name");
     CHECK(!fingerprint_disk("/", hash) && err_is(ERRC_InvalidInput, "not a valid disk name"), "no name");
 

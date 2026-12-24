@@ -187,10 +187,10 @@ bool disk_overwrite(const char *disk_name) {
         return false;
     }
 
-    const drive_mt *target = find_drive(&vec, wanted);
+    const drive_mt *target = find_drive(&vec, disk_name);
     if (!target) {
         vec_free(&vec);
-        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s'", wanted);
+        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s'", disk_name);
         return false;
     }
 

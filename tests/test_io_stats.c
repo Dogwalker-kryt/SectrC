@@ -73,6 +73,14 @@ static void test_statistics(void) {
         const bool ok = io_statistics(name);
         char *out = capture_end(&capture);
         CHECK(ok && strstr(out, "I/O stats") && strstr(out, name), "real device %s: '%s'", name, out);
+
+        char path[PATH_MAX];
+        snprintf(path, sizeof(path), "/home/me/%s", name);
+        capture_t file_capture;
+        capture_start(&file_capture, STDOUT_FILENO);
+        const bool file_ok = io_statistics(path);
+        free(capture_end(&file_capture));
+        CHECK(!file_ok && err_is(ERRC_DeviceNotFound, path), "a file named like the device");
         free(out);
     }
     if (dir) closedir(dir);

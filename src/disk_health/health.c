@@ -52,10 +52,10 @@
 #define ATA_ATTR_ENTRY_SIZE 12
 
 
-static const drive_mt *find_whole_disk(const Vec *vec, const char *basename) {
-    const drive_mt *target = find_drive(vec, basename);
+static const drive_mt *find_whole_disk(const Vec *vec, const char *disk_name) {
+    const drive_mt *target = find_drive(vec, disk_name);
     if (!target) {
-        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s'", basename);
+        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s'", disk_name);
         return NULL;
     }
     if (target->parent[0] == '\0') return target;
@@ -302,7 +302,7 @@ bool disk_health(const char *disk_name) {
         goto _exit_failure;
     }
 
-    const drive_mt *disk = find_whole_disk(&vec, disk_basename);
+    const drive_mt *disk = find_whole_disk(&vec, disk_name);
     if (!disk) {
         goto _exit_failure;
     }

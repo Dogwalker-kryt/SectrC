@@ -52,12 +52,11 @@ bool fingerprint_disk(const char *disk_name, char hash_hex[FINGERPRINT_SHA256_HE
     }
 
     const drive_mt *metadata = NULL;
-    char candidate_name[DEVICE_NAME_SIZE];
 
     for (uint32_t i = 0; i < disk_vec->element_count; ++i) {
         const drive_mt *candidate = (const drive_mt *)vec_get(disk_vec, i);
 
-        if (candidate && device_basename(candidate->name, candidate_name, sizeof(candidate_name)) && strcmp(candidate_name, requested_name) == 0) {
+        if (candidate && device_matches(candidate->name, disk_name)) {
             metadata = candidate;
             break;
         }

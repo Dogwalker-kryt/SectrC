@@ -160,16 +160,10 @@ bool print_disk_infos(const drive_mt *disks, size_t count, const char *disk_name
         return count > 0;
     }
 
-    char wanted[DEVICE_NAME_SIZE], name[DEVICE_NAME_SIZE], parent[DEVICE_NAME_SIZE];
-    if (!device_basename(disk_name, wanted, sizeof(wanted))) return false;
-
     size_t printed_count = 0;
 
     for (size_t i = 0; i < count; i++) {
-        device_basename(disks[i].name, name, sizeof(name));
-        device_basename(disks[i].parent, parent, sizeof(parent));
-        bool matches = strcmp(wanted, name) == 0 || (parent[0] != '\0' && strcmp(wanted, parent) == 0);
-        if (!matches) continue;
+        if (!device_matches(disks[i].name, disk_name) && !device_matches(disks[i].parent, disk_name)) continue;
 
         print_card(&disks[i]);
         ++printed_count;

@@ -111,8 +111,8 @@ static const drive_mt *find_named(const Vec *vec, const char *disk_name, const c
         return NULL;
     }
 
-    const drive_mt *drive = find_drive(vec, wanted);
-    if (!drive) ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s' (%s)", wanted, role);
+    const drive_mt *drive = find_drive(vec, disk_name);
+    if (!drive) ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s' (%s)", disk_name, role);
     return drive;
 }
 

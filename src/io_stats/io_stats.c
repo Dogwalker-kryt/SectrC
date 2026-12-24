@@ -182,9 +182,12 @@ bool io_statistics(const char *disk_name) {
         return false;
     }
 
+    snprintf(path_buffer, 256, "/dev/%s", basename);
+    const bool matches = device_matches(path_buffer, disk_name);
+
     snprintf(path_buffer, 256, "/sys/class/block/%s/stat", basename);
-    if (access(path_buffer, F_OK) != 0) {
-        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s'", basename);
+    if (!matches || access(path_buffer, F_OK) != 0) {
+        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition named '%s'", disk_name);
         free(path_buffer);
         return false;
     }
