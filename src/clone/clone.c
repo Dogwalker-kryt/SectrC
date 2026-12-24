@@ -241,7 +241,7 @@ static const char *copy_error(int32_t error) {
 }
 
 
-
+// TODO: add support for cloning to .img files
 bool disk_clone(const char *disk_dest, const char *disk_src) {
     if (!is_root()) {
         ERR(ERRC_PermissionDenied, NULL, "This function requires root privileges. Please run with 'sudo'");

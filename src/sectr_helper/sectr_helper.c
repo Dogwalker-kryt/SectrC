@@ -133,3 +133,26 @@ bool view_logs(size_t lines_to_count) {
     }
     return true;
 }
+
+char *construct_disk_path(char *disk_name) {
+    static char actual_disk_name[DEVICE_NAME_SIZE];
+    char dev_path[5] = { '/', 'd', 'e', 'v', '/' };     
+    const size_t len = strlen(disk_name);
+
+    if (len >= 6) {
+        
+        for (uint8_t i = 0; i < 5; i++) {
+            if (disk_name[i] == dev_path[i]) continue;
+            goto _l1;
+        }
+        goto _l2;
+        
+    } else if (len <= 5) goto _l1;
+
+_l1:
+    snprintf(actual_disk_name, sizeof(actual_disk_name), "/dev/%s", disk_name);
+    return actual_disk_name;
+
+_l2:
+    return disk_name;
+}

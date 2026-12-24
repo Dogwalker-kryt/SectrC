@@ -21,3 +21,4 @@ const drive_mt *find_mounted(const Vec *vec, const drive_mt *target);
 
 bool clear_logs(void);
 bool view_logs(size_t lines_to_count);
+char *construct_disk_path(char *disk_name);
