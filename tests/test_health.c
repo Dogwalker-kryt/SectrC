@@ -95,7 +95,7 @@ static void test_helpers(void) {
     CHECK(check_BUS("usb") == BUS_UNKNOWN && check_BUS("") == BUS_UNKNOWN && check_BUS("ATA") == BUS_UNKNOWN, "anything else is not");
 
     const uint8_t bytes[] = {0x34, 0x12, 0, 0, 0, 0, 0, 0x80};
-    CHECK(read_le(bytes, 2) == 0x1234 && read_le(bytes, 8) == 0x8000000000001234ULL, "little endian");
+    CHECK(readle_u64(bytes, 2) == 0x1234 && readle_u64(bytes, 8) == 0x8000000000001234ULL, "little endian");
 
     fake_add("/dev/sda", "", "ata", "", "", "", 100);
     fake_add("/dev/sda1", "/dev/sda", "ata", "ext4", "", "", 50);

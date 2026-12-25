@@ -4,7 +4,7 @@
 #include "../src/defs.h"
 #include "../src/globals.h"
 #include "../src/Debug/sectr_err.h"
-#include "../src/disk_data/disk_data.h"
+#include "../src/disk/disk.h"
 #include <errno.h>
 #include <ftw.h>
 #include <inttypes.h>

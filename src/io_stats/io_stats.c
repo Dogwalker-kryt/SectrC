@@ -4,7 +4,7 @@
 #include "../Debug/sectr_err.h"
 #include <errno.h>
 #include <inttypes.h>
-#include "../sectr_helper/sectr_helper.h"
+#include "../disk/disk.h"
 
 #define SECTOR_SIZE     512ULL
 #define FMT_BUF_SIZE    64

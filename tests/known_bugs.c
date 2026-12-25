@@ -1,6 +1,6 @@
 #include "test.h"
 #include "../src/overwriter/overwriter.c"
-#include "../src/sectr_helper/sectr_helper.h"
+#include "../src/disk/disk.h"
 #include "../src/ui/ui.h"
 #include <stddef.h>
 
@@ -43,7 +43,7 @@ static void bug_open_drive_type(void) {
     const char *path = test_path("drive");
     write_text(path, "x");
     const fd_t fd = open_drive(path, 7);
-    BUG(4, fd == -1, "open_drive() with an unknown open type returns fd 0 (stdin) instead of -1 (disk_data.c)");
+    BUG(4, fd == -1, "open_drive() with an unknown open type returns fd 0 (stdin) instead of -1 (disk.c)");
     if (fd > 0) close(fd);
     err_reset();
 }

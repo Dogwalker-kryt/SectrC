@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../ui/ui.h"
-#include "../disk_data/disk_data.h"
+#include "../disk/disk.h"
 #include "health.h"
 
 void print_nvme_health(const drive_mt *disk, const nvme_health_t *health);

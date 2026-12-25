@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../defs.h"
-#include "../disk_data/disk_data.h"
+#include "../disk/disk.h"
 
 /**
  * @brief Writes e.g. "45s", "2m 05s" or "1h 10m" into @p buf.

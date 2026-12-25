@@ -1,10 +1,8 @@
 #include "iso_to_disk.h"
 #include "iso_write_ui.h"
 #include "../globals.h"
-#include "../disk_data/disk_data.h"
+#include "../disk/disk.h"
 #include "../Debug/sectr_err.h"
-#include "../sectr_helper/sectr_helper.h"
-#include "../disk_data/disk_data.h"
 #include "../security/permission.h"
 #include <sys/stat.h>
 #include <sys/param.h>

@@ -2,7 +2,7 @@
 
 #include "../defs.h"
 #include "../ui/ui.h"
-#include "../disk_data/disk_data.h"
+#include "../disk/disk.h"
 
 void print_progress(uint64_t done, uint64_t total);
 

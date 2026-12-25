@@ -1,5 +1,5 @@
 #include "test.h"
-#include "../src/sectr_helper/sectr_helper.h"
+#include "../src/disk/disk.h"
 
 static void test_error_slot(void) {
     err_reset();
@@ -101,7 +101,7 @@ static void test_log(void) {
     free(capture_end(&capture));
 
     capture_start(&capture, STDOUT_FILENO);
-    CHECK(clear_logs(), "clear_logs succeeds");
+    CHECK(clear_logs(NULL, NULL), "clear_logs succeeds");
     free(capture_end(&capture));
     CHECK(file_size(log_path) == 0, "the log file is empty after clearing");
 
@@ -120,11 +120,11 @@ static void test_log(void) {
     free(text);
 
     CHECK(!view_logs(0) && err_is(ERRC_DataUnavailable, "logging is turned off"), "view without an open log");
-    CHECK(!clear_logs() && err_is(ERRC_DataUnavailable, "logging is turned off"), "clear without an open log");
+    CHECK(!clear_logs(NULL, NULL) && err_is(ERRC_DataUnavailable, "logging is turned off"), "clear without an open log");
 
     fake_root = false;
     CHECK(!view_logs(0) && err_is(ERRC_PermissionDenied, "requires root"), "viewing the log needs root");
-    CHECK(!clear_logs() && err_is(ERRC_PermissionDenied, "requires root"), "clearing the log needs root");
+    CHECK(!clear_logs(NULL, NULL) && err_is(ERRC_PermissionDenied, "requires root"), "clearing the log needs root");
     fake_root = true;
 
     globals.stand_alone = true;

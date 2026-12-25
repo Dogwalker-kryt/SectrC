@@ -1,5 +1,5 @@
 #include "health_ui.h"
-#include "../sectr_helper/sectr_helper.h"
+#include "../disk/disk.h"
 #include <inttypes.h>
 
 #define KEY_WIDTH 16

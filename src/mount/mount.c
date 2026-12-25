@@ -3,8 +3,7 @@
 #include "../defs.h"
 #include "../globals.h"
 #include "../Debug/sectr_err.h"
-#include "../disk_data/disk_data.h"
-#include "../sectr_helper/sectr_helper.h"
+#include "../disk/disk.h"
 #include "../security/permission.h"
 #include <errno.h>
 #include <dirent.h>

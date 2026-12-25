@@ -1,9 +1,8 @@
 #include "ow_ui.h"
 #include "../defs.h"
-#include "../sectr_helper/sectr_helper.h"
+#include "../disk/disk.h"
 #include "../ui/ui.h"
 #include "../security/prompt.h"
-#include "../disk_data/disk_data.h"
 #include <sys/param.h>
 
 #define PROGRESS_BAR_WIDTH 30

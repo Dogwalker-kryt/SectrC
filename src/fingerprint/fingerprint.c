@@ -1,6 +1,5 @@
 #include "../defs.h"
-#include "../disk_data/disk_data.h"
-#include "../sectr_helper/sectr_helper.h"
+#include "../disk/disk.h"
 #include "../Debug/sectr_err.h"
 #include "fingerprint.h"
 #include <openssl/sha.h>

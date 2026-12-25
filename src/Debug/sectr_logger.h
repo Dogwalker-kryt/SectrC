@@ -25,3 +25,7 @@ void sectr_log_fmt(enum LOG_TYPE log_type, const char *fmt, ...) __attribute__((
 
 #define LOG_WARN_FMT(...) if (!globals.no_log) sectr_log_fmt(logt_warn, __VA_ARGS__)
 #define LOG_INFO_FMT(...) if (!globals.no_log) sectr_log_fmt(logt_info, __VA_ARGS__)
+
+
+bool clear_logs(const char *value, void *context);
+bool view_logs(size_t lines_to_count);

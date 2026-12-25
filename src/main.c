@@ -1,9 +1,8 @@
-#include "sectr_helper/sectr_helper.h"
+#include "Debug/sectr_logger.h"
+#include "disk/disk.h"
 #include "Debug/sectr_err.h"
 #include "Debug/sectr_warn.h"
 #include "arg_parser/arg_pars.h"
-#include "read_sys_fs/read_sys_fs.h"
-#include "disk_data/disk_data.h"
 #include "list_drives/list_drives.h"
 #include "spinner/spinner.h"
 #include "fingerprint/fingerprint.h"
@@ -113,10 +112,8 @@ static bool abstract_view_logs(const char *value, void *context) {
     return view_logs(line_count);
 }
 
-static bool abstract_clear_logs(const char *value, void *context) {
-    (void)value;
-    (void)context;
-    return clear_logs();
+static bool clean_logs(const char *value, void *context) {
+    return clear_logs(value, context);
 }
 
 static bool list_drives(const char *value, void *context) {
@@ -145,7 +142,7 @@ static bool fingerprint(const char *value, void *context) {
     (void)context;
 
     char hash[FINGERPRINT_SHA256_HEX_SIZE + 1];
-    if (!fingerprint_disk(value, hash)) return false;
+    if (unlikely(!fingerprint_disk(value, hash))) return false;
 
     printf("\n  %s%s◆%s %sFingerprint%s  %s%s%s\n", BOLD, PURPLE, RST, BOLD, RST, GRAY, value, RST);
     printf("    %sSHA-256%s  %s%s%s%s\n\n", GRAY, RST, BOLD, GREEN, hash, RST);
@@ -229,7 +226,7 @@ static const args_t arg_arr[] = {
     {"--no-config", "-ncfg", "Disables config loading", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_no_config_true, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--bypass-security", "-y", "bypass 'are you sure' qestions", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_bypass_security_code_true, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--view-logs", "-vl", "View log messages (default: all)", "lines", ARG_REQ_OPTIONAL_VALUE, abstract_view_logs, NO_CONTEXT, EXIT_AFTER},
-    {"--clear-logs", "-cl", "Clear the log file", NO_VALUE_NAME, ARG_REQ_NO_VALUE, abstract_clear_logs, NO_CONTEXT, EXIT_AFTER},
+    {"--clear-logs", "-cl", "Clear the log file", NO_VALUE_NAME, ARG_REQ_NO_VALUE, clean_logs, NO_CONTEXT, EXIT_AFTER},
     {"--list", "-l", "List disks, optionally filtered by disk or partition name", "disk-name", ARG_REQ_OPTIONAL_VALUE, list_drives, NO_CONTEXT, EXIT_AFTER},
     {"--fingerprint", "-fp", "Show custom sha256 fingerprint of a drive", "disk-name", ARG_REQ_REQUIRED_VALUE, fingerprint, NO_CONTEXT, EXIT_AFTER},
     {"--overwrite", "-ow", "Erase all data on a disk or partition (asks first)", "disk-name", ARG_REQ_REQUIRED_VALUE, overwrite, NO_CONTEXT, EXIT_AFTER},

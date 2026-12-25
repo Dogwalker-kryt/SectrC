@@ -1,31 +1,17 @@
 #include "ptreader.h"
 #include "pt_ui.h"
 #include "../Debug/sectr_err.h"
-#include "../disk_data/disk_data.h"
-#include "../sectr_helper/sectr_helper.h"
+#include "../disk/disk.h"
 #include "../security/permission.h"
 #include <errno.h>
-
-
-uint32_t read_le32u(const uint8_t *bytes, size_t count) {
-    uint32_t value = 0;
-    for (size_t i = count; i > 0; --i) value = value << 8 | bytes[i - 1];
-    return value;
-}
-
-uint64_t read_le64u(const uint8_t *bytes, size_t count) {
-    uint64_t value = 0;
-    for (size_t i = count; i > 0; --i) value = value << 8 | bytes[i - 1];
-    return value;
-}
 
 
 pd_t *part_table(pd_t *partition_table, const uint8_t *entry) {
     if (unlikely(!partition_table || !entry)) return NULL;
     
     partition_table->type = entry[4];
-    partition_table->first_sector = read_le32u(entry + 8, 4);
-    partition_table->sector_count = read_le32u(entry + 12, 4);
+    partition_table->first_sector = (uint32_t)readle_u64(entry + 8, 4);
+    partition_table->sector_count = (uint32_t)readle_u64(entry + 12, 4);
 
     return partition_table;
 }
@@ -54,9 +40,9 @@ gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
     if (pread(fd, header, PT_SIZE, GPT_HEADER_SECTOR * PT_SECTOR_SIZE) != PT_SIZE) return NULL;
     if (memcmp(header, GPT_SIGNATURE, GPT_SIGNATURE_SIZE) != 0) return NULL;
 
-    const uint64_t list_sector = read_le64u(header + GPT_OFF_LIST_SECTOR, 8);
-    const uint32_t entry_count = read_le32u(header + GPT_OFF_ENTRY_COUNT, 4);
-    const uint32_t entry_size = read_le32u(header + GPT_OFF_ENTRY_SIZE, 4);
+    const uint64_t list_sector = readle_u64(header + GPT_OFF_LIST_SECTOR, 8);
+    const uint32_t entry_count = (uint32_t)readle_u64(header + GPT_OFF_ENTRY_COUNT, 4);
+    const uint32_t entry_size = (uint32_t)readle_u64(header + GPT_OFF_ENTRY_SIZE, 4);
     if (entry_count != GPT_MAX_PARTS || entry_size != GPT_ENTRY_SIZE) return NULL;
 
     uint8_t *list = (uint8_t*)calloc(GPT_LIST_SIZE, sizeof(uint8_t));
@@ -76,8 +62,8 @@ gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
         gpt_part_t *part = &parts[(*count)++];
         memcpy(part->type, entry, GPT_TYPE_SIZE);
         memcpy(part->name, entry + GPT_ENTRY_OFF_NAME, GPT_NAME_SIZE);
-        part->first_sector = read_le64u(entry + GPT_ENTRY_OFF_FIRST_SECTOR, 8);
-        part->sector_count = read_le64u(entry + GPT_ENTRY_OFF_LAST_SECTOR, 8) - part->first_sector + 1;
+        part->first_sector = readle_u64(entry + GPT_ENTRY_OFF_FIRST_SECTOR, 8);
+        part->sector_count = readle_u64(entry + GPT_ENTRY_OFF_LAST_SECTOR, 8) - part->first_sector + 1;
     }
 
     free(list);

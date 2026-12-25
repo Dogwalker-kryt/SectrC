@@ -1,8 +1,7 @@
 #include "iso_write_ui.h"
 #include "../clone/cl_ui.h"
-#include "../disk_data/disk_data.h"
+#include "../disk/disk.h"
 #include "../io_stats/io_stats.h"
-#include "../sectr_helper/sectr_helper.h"
 #include "../security/prompt.h"
 #include "../ui/ui.h"
 #include <inttypes.h>

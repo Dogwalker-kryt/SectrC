@@ -1,9 +1,8 @@
 #include "health.h"
 #include "health_ui.h"
 #include "../defs.h"
-#include "../disk_data/disk_data.h"
+#include "../disk/disk.h"
 #include "../Debug/sectr_err.h"
-#include "../sectr_helper/sectr_helper.h"
 #include "../security/permission.h"
 #include "../ui/ui.h"
 #include <errno.h>
@@ -82,12 +81,6 @@ static BUS_TYPE check_BUS(const char *bus) {
     return BUS_UNKNOWN;
 }
 
-static uint64_t read_le(const uint8_t *bytes, size_t count) {
-    uint64_t value = 0;
-    for (size_t i = count; i > 0; --i) value = value << 8 | bytes[i - 1];
-    return value;
-}
-
 
 static bool nvme_get_smart_log(fd_t fd, const char *path, uint8_t *log) {
     struct nvme_admin_cmd cmd;
@@ -112,19 +105,19 @@ static bool nvme_get_smart_log(fd_t fd, const char *path, uint8_t *log) {
 
 static void nvme_parse(const uint8_t *log, nvme_health_t *health) {
     health->critical_warning = log[NVME_OFF_CRITICAL_WARNING];
-    health->temperature = (int32_t)read_le(log + NVME_OFF_TEMPERATURE, 2) - KELVIN_OFFSET;
+    health->temperature = (int32_t)readle_u64(log + NVME_OFF_TEMPERATURE, 2) - KELVIN_OFFSET;
     health->available_spare = log[NVME_OFF_SPARE];
     health->spare_threshold = log[NVME_OFF_SPARE_THRESHOLD];
     health->percentage_used = log[NVME_OFF_PERCENTAGE_USED];
-    health->data_read = read_le(log + NVME_OFF_DATA_READ, 8) * NVME_DATA_UNIT;
-    health->data_written = read_le(log + NVME_OFF_DATA_WRITTEN, 8) * NVME_DATA_UNIT;
-    health->read_commands = read_le(log + NVME_OFF_READ_COMMANDS, 8);
-    health->write_commands = read_le(log + NVME_OFF_WRITE_COMMANDS, 8);
-    health->power_cycles = read_le(log + NVME_OFF_POWER_CYCLES, 8);
-    health->power_on_hours = read_le(log + NVME_OFF_POWER_ON_HOURS, 8);
-    health->unsafe_shutdowns = read_le(log + NVME_OFF_UNSAFE_SHUTDOWNS, 8);
-    health->media_errors = read_le(log + NVME_OFF_MEDIA_ERRORS, 8);
-    health->error_log_entries = read_le(log + NVME_OFF_ERROR_LOG_ENTRIES, 8);
+    health->data_read = readle_u64(log + NVME_OFF_DATA_READ, 8) * NVME_DATA_UNIT;
+    health->data_written = readle_u64(log + NVME_OFF_DATA_WRITTEN, 8) * NVME_DATA_UNIT;
+    health->read_commands = readle_u64(log + NVME_OFF_READ_COMMANDS, 8);
+    health->write_commands = readle_u64(log + NVME_OFF_WRITE_COMMANDS, 8);
+    health->power_cycles = readle_u64(log + NVME_OFF_POWER_CYCLES, 8);
+    health->power_on_hours = readle_u64(log + NVME_OFF_POWER_ON_HOURS, 8);
+    health->unsafe_shutdowns = readle_u64(log + NVME_OFF_UNSAFE_SHUTDOWNS, 8);
+    health->media_errors = readle_u64(log + NVME_OFF_MEDIA_ERRORS, 8);
+    health->error_log_entries = readle_u64(log + NVME_OFF_ERROR_LOG_ENTRIES, 8);
 }
 
 static void nvme_verdict(nvme_health_t *health) {
@@ -204,7 +197,7 @@ static void ata_parse(const uint8_t *values, const uint8_t *thresholds, ata_smar
         attr->flags = entry[1];
         attr->value = entry[3];
         attr->worst = entry[4];
-        attr->raw = read_le(entry + 5, 6);
+        attr->raw = readle_u64(entry + 5, 6);
         attr->threshold = ata_threshold(thresholds, attr->id);
     }
 }

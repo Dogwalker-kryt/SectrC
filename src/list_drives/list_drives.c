@@ -1,5 +1,5 @@
 #include "list_drives.h"
-#include "../sectr_helper/sectr_helper.h"
+#include "../disk/disk.h"
 #include "../ui/ui.h"
 #include <inttypes.h>
 #include <sys/statvfs.h>

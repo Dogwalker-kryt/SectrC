@@ -1,5 +1,5 @@
 #include "test.h"
-#include "../src/sectr_helper/sectr_helper.h"
+#include "../src/disk/disk.h"
 #include "../src/vector/vector.h"
 
 static void test_device_basename(void) {

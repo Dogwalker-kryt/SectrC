@@ -1,9 +1,10 @@
 #define _GNU_SOURCE
-#include "disk_data.h"
+#include "disk.h"
 #include "../Debug/sectr_err.h"
 #include <blkid/blkid.h>
 #include <libudev.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <mntent.h>
 #include <sys/ioctl.h>
@@ -240,4 +241,99 @@ fd_t open_drive(const char *disk_name, uint8_t type_to_open) {
     else if (errno == EBUSY) ERR(ERRC_DeviceBusy, NULL, "%s is in use (mounted, swap, LVM or RAID)", disk_name);
     else ERR(ERRC_IOError, NULL, "Failed to open drive; %s: %s", disk_name, strerror(errno));
     return -1;
+}
+
+
+char *device_basename(const char *device_name, char *buf, size_t buf_size) {
+    buf[0] = '\0';
+
+    size_t end = strlen(device_name);
+    while (end > 0 && device_name[end - 1] == '/') --end;
+
+    size_t start = end;
+    while (start > 0 && device_name[start - 1] != '/') --start;
+
+    size_t length = end - start;
+    if (length == 0 || length >= buf_size) return NULL;
+
+    memcpy(buf, device_name + start, length);
+    buf[length] = '\0';
+    return buf;
+}
+
+bool device_matches(const char *device, const char *wanted) {
+    size_t length = strlen(wanted);
+    while (length > 0 && wanted[length - 1] == '/') --length;
+    if (length == 0) return false;
+
+    const char *slash = strrchr(device, '/');
+    const bool wanted_is_path = memchr(wanted, '/', length) != NULL;
+    const char *name = slash && !wanted_is_path ? slash + 1 : device;
+    return strlen(name) == length && memcmp(name, wanted, length) == 0;
+}
+
+const drive_mt *find_drive(const Vec *vec, const char *wanted) {
+    const drive_mt *drives = vec->data;
+
+    for (uint32_t i = 0; i < vec->element_count; ++i) {
+        if (device_matches(drives[i].name, wanted)) return &drives[i];
+    }
+    return NULL;
+}
+
+const drive_mt *find_mounted(const Vec *vec, const drive_mt *target) {
+    const drive_mt *drives = vec->data;
+
+    for (uint32_t i = 0; i < vec->element_count; ++i) {
+        const drive_mt *drive = &drives[i];
+        const bool belongs = drive == target || strcmp(drive->parent, target->name) == 0;
+        if (belongs && drive->mountpoint[0] != '\0') return drive;
+    }
+    return NULL;
+}
+
+
+char *construct_disk_path(char *disk_name) {
+    static char actual_disk_name[DEVICE_NAME_SIZE];
+    char dev_path[5] = { '/', 'd', 'e', 'v', '/' };     
+    const size_t len = strlen(disk_name);
+
+    if (len >= 6) {
+        
+        for (uint8_t i = 0; i < 5; i++) {
+            if (disk_name[i] == dev_path[i]) continue;
+            goto _l1;
+        }
+        goto _l2;
+        
+    } else if (len <= 5) goto _l1;
+
+_l1:
+    snprintf(actual_disk_name, sizeof(actual_disk_name), "/dev/%s", disk_name);
+    return actual_disk_name;
+
+_l2:
+    return disk_name;
+}
+
+
+uint64_t read_sysfs_u64(const char *restrict path) {
+    FILE *sys_file = fopen(path, "r");
+    if (!sys_file) return 0;
+
+    uint64_t value = 0;
+
+    if (fscanf(sys_file, "%" SCNu64, &value) != 1) {
+        fclose(sys_file);
+        return 0;
+    }
+
+    fclose(sys_file);
+    return value;
+}
+
+uint64_t readle_u64(const uint8_t *bytes, size_t count) {
+    uint64_t value = 0;
+    for (size_t i = count; i > 0; --i) value = value << 8 | bytes[i - 1];
+    return value;
 }

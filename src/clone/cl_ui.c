@@ -1,5 +1,5 @@
 #include "cl_ui.h"
-#include "../sectr_helper/sectr_helper.h"
+#include "../disk/disk.h"
 #include "../ui/ui.h"
 #include "../security/prompt.h"
 #include <inttypes.h>

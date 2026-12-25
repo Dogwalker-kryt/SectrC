@@ -26,10 +26,10 @@ static bool read_disk(const uint8_t *sector, size_t size, char **out) {
     return ok;
 }
 
-static void test_read_le(void) {
+static void test_readle_u64(void) {
     const uint8_t bytes[] = {0x00, 0x90, 0x01, 0x00, 0xFF, 0xFF, 0xFF, 0xFF};
-    CHECK(read_le32u(bytes, 4) == 102400, "smallest byte first");
-    CHECK(read_le32u(bytes + 4, 4) == UINT32_MAX, "the biggest value");
+    CHECK(readle_u64(bytes, 4) == 102400, "smallest byte first");
+    CHECK(readle_u64(bytes + 4, 4) == UINT32_MAX, "the biggest value");
 }
 
 static void test_tables(void) {
@@ -114,7 +114,7 @@ static void test_gpt(void) {
 
 int main(void) {
     test_init();
-    test_read_le();
+    test_readle_u64();
     test_tables();
     test_gpt();
     CHECK(!partition_table_info(test_path("missing")) && err_is(ERRC_IOError, "Failed to open"), "a missing disk");

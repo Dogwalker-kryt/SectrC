@@ -313,7 +313,7 @@ src/
 ├── main.c            # entry point and CLI option table
 ├── arg_parser/       # small table-driven argument parser
 ├── config/           # config file
-├── disk_data/        # disk enumeration (libudev + libblkid + mount table)
+├── disk/             # finding, opening and matching disks, shared by all operations
 ├── list_drives/      # --list
 ├── fingerprint/      # --fingerprint (OpenSSL SHA-256)
 ├── io_stats/         # --info
@@ -325,13 +325,11 @@ src/
 ├── part_table_reader/ # --part-table (MBR and GPT)
 ├── security/         # root check and confirmation prompt
 ├── ui/               # shared terminal output
-├── Debug/            # error codes, ERR()/PERR() and the logger
+├── Debug/            # error codes, ERR()/PERR() and the log
 ├── vector/           # generic growable array
-├── read_sys_fs/      # /sys file helpers
 ├── path/             # path_t (path + open file)
 ├── spinner/          # threaded "Running..." spinner
-├── cmd_exec/         # running external commands
-└── sectr_helper/     # log view/clear and misc helpers
+└── cmd_exec/         # running external commands
 tests/                # make test: one program per module, fake drives, cli_test.sh
 docs/images/          # README pictures
 scripts/screenshots/  # generates the README pictures
