@@ -77,8 +77,9 @@ void iso_print_plan(const char *iso_path, const char *disk_path, uint64_t iso_si
     ui_format_size(iso_size, iso_size_str, sizeof(iso_size_str));
     ui_format_size(disk_size, disk_size_str, sizeof(disk_size_str));
 
-    printf("\n  %s%s▍ Write ISO%s  %s%s → %s%s\n\n", BOLD, PURPLE, RST, GRAY, file_name(iso_path), disk_name, RST);
-    printf("    %s%-4s%s  %s%s%s%s%s · %s%s\n", GRAY, "from", RST, BOLD, PURPLE, file_name(iso_path), RST, GRAY, iso_size_str, RST);
+    printf("\n  %sWrite ISO%s  %s%s → %s%s\n\n", BOLD, RST, GRAY, file_name(iso_path), disk_name, RST);
+    printf("    %s%-4s%s  %s%s%s", GRAY, "from", RST, BOLD, file_name(iso_path), RST);
+    ui_info("%s\n", iso_size_str);
     putc('\n', stdout);
 
     Vec vec;
@@ -89,7 +90,9 @@ void iso_print_plan(const char *iso_path, const char *disk_path, uint64_t iso_si
         cl_print_side("to", "gets overwritten, everything on it is lost", YELLOW, &vec, disk, disk_size);
         if (disk->parent[0]) printf("\n    %s%s is only a partition, most ISOs boot only from a whole disk%s\n", YELLOW, disk_name, RST);
     } else {
-        printf("    %s%-4s%s  %s%s%s%s%s · %s%s\n", GRAY, "to", RST, BOLD, PURPLE, disk_path, RST, GRAY, disk_size_str, RST);
+        printf("    %s%-4s%s  ", GRAY, "to", RST);
+        ui_disk(disk_path);
+        ui_info("%s\n", disk_size_str);
         printf("          %sgets overwritten, everything on it is lost%s\n", YELLOW, RST);
     }
     if (has_vec) vec_free(&vec);
@@ -99,7 +102,7 @@ bool iso_confirm_write(const char *iso_path, const char *disk_path, uint64_t dis
     char size[SIZE_STR_SIZE];
     ui_format_size(disk_size, size, sizeof(size));
 
-    return prompt_confirm("%s%s!%s write %s%s%s to %s%s%s%s %s(%s)%s?", BOLD, YELLOW, RST, BOLD, file_name(iso_path), RST, BOLD, PURPLE, disk_path, RST, GRAY, size, RST);
+    return prompt_confirm("%s%s!%s write %s%s%s to %s%s%s %s(%s)%s?", BOLD, YELLOW, RST, BOLD, file_name(iso_path), RST, BOLD, disk_path, RST, GRAY, size, RST);
 }
 
 void iso_print_cancelled(void) {

@@ -41,11 +41,10 @@ static void print_tree_row(const drive_mt *part, bool last) {
     device_basename(part->name, name, sizeof(name));
 
     printf("    %s%s%s ", GRAY, last ? "└─" : "├─", RST);
-    fputs(BOLD, stdout);
     ui_pad(name, COL_NAME);
-    printf("%s %s", RST, CYAN);
+    putchar(' ');
     ui_pad(or_dash(part->fstype), COL_FS);
-    printf("%s %*s  ", RST, COL_SIZE, size);
+    printf(" %*s  ", COL_SIZE, size);
 
     bool mounted = part->mountpoint[0] != '\0';
     fputs(mounted ? "" : GRAY, stdout);
@@ -70,7 +69,11 @@ static void print_disk_header(const drive_mt *disk) {
     ui_format_size(disk->size, size, sizeof(size));
     device_basename(disk->name, name, sizeof(name));
 
-    printf("\n  %s%s●%s %s%s%s  %s  %s%s%s\n", BOLD, CYAN, RST, BOLD, name, RST, or_dash(disk->model), BOLD, size, RST);
+    fputs("\n  ", stdout);
+    ui_disk(name);
+    ui_info("%s", or_dash(disk->model));
+    ui_info("%s", size);
+    putchar('\n');
 
     printf("    %s", GRAY);
     printf("%s", disk->bus[0] ? ui_bus_label(disk->bus) : disk->type);
@@ -112,7 +115,7 @@ static void print_overview(const drive_mt *disks, size_t count) {
     }
 
     printf("\n  %s%zu %s · %zu %s   ·   %s", GRAY, disk_count, disk_count == 1 ? "disk" : "disks", part_count, part_count == 1 ? "partition" : "partitions", RST);
-    printf("%s%s -l <name>%s %sfor details%s\n\n", CYAN, ui_program_name, RST, GRAY, RST);
+    printf("%s -l <name> %sfor details%s\n\n", ui_program_name, GRAY, RST);
 }
 
 static void print_field(const char *key, const char *value) {
@@ -124,12 +127,15 @@ static void print_card(const drive_mt *drive) {
     ui_format_size(drive->size, size, sizeof(size));
     device_basename(drive->parent, parent, sizeof(parent));
 
-    if (is_partition(drive)) printf("\n  %s%s●%s %s%s%s  %spartition of %s%s\n", BOLD, PURPLE, RST, BOLD, drive->name, RST, GRAY, parent, RST);
-    else printf("\n  %s%s●%s %s%s%s  %s%s disk%s\n", BOLD, CYAN, RST, BOLD, drive->name, RST, GRAY, drive->bus[0] ? ui_bus_label(drive->bus) : drive->type, RST);
+    fputs("\n  ", stdout);
+    ui_disk(drive->name);
+    if (is_partition(drive)) ui_info("partition of %s", parent);
+    else ui_info("%s disk", drive->bus[0] ? ui_bus_label(drive->bus) : drive->type);
+    putchar('\n');
 
     printf("    %s──────────────────────────────────────────────────%s\n", GRAY, RST);
 
-    snprintf(line, sizeof(line), "%s%s%s  %s(%" PRIu64 " bytes)%s", BOLD, size, RST, GRAY, drive->size, RST);
+    snprintf(line, sizeof(line), "%s  %s(%" PRIu64 " bytes)%s", size, GRAY, drive->size, RST);
     print_field("Size", line);
     print_field("Filesystem", drive->fstype);
     print_field("Label", drive->label);

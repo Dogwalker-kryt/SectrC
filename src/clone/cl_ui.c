@@ -12,11 +12,6 @@
 #define TIME_STR_SIZE 32
 #define NOTE_SIZE 128
 
-static const char *square_color(size_t index) {
-    const char *colors[] = {PURPLE, CYAN, YELLOW, GREEN, BLUE, MAGENTA};
-    return colors[index % ARRAY_COUNT(colors)];
-}
-
 void cl_format_duration(double seconds, char *buf, size_t buf_size) {
     const uint64_t total = (uint64_t)(seconds + 0.5);
 
@@ -43,34 +38,33 @@ static void print_drive(const char *label, const drive_mt *drive, uint64_t size,
     char size_str[SIZE_STR_SIZE];
     ui_format_size(size, size_str, sizeof(size_str));
 
-    printf("    %s%-4s%s  %s%s%s%s", GRAY, label, RST, BOLD, PURPLE, drive->name, RST);
+    printf("    %s%-4s%s  ", GRAY, label, RST);
+    ui_disk(drive->name);
 
     if (drive->parent[0]) {
-        if (drive->fstype[0]) printf("  %s%s%s", BOLD, drive->fstype, RST);
+        if (drive->fstype[0]) ui_info("%s", drive->fstype);
         if (drive->label[0]) printf(" %s\"%s\"%s", GRAY, drive->label, RST);
     } else if (drive->model[0]) {
-        printf("  %s%s%s", BOLD, drive->model, RST);
+        ui_info("%s", drive->model);
     }
 
-    fputs(GRAY, stdout);
-    if (drive->bus[0]) printf(" · %s", ui_bus_label(drive->bus));
-    printf(" · %s", size_str);
+    if (drive->bus[0]) ui_info("%s", ui_bus_label(drive->bus));
+    ui_info("%s", size_str);
 
     if (drive->parent[0]) {
         char parent[DEVICE_NAME_SIZE];
-        if (device_basename(drive->parent, parent, sizeof(parent))) printf(" · partition of %s", parent);
+        if (device_basename(drive->parent, parent, sizeof(parent))) ui_info("partition of %s", parent);
     } else if (partitions == 0) {
-        fputs(" · no partitions", stdout);
+        ui_info("no partitions");
     } else {
-        printf(" · %zu partition%s", partitions, partitions == 1 ? "" : "s");
+        ui_info("%zu partition%s", partitions, partitions == 1 ? "" : "s");
     }
-    printf("%s\n", RST);
+    putchar('\n');
 }
 
 static void print_partitions(const Vec *vec, const drive_mt *drive, size_t name_width) {
     const drive_mt *drives = vec->data;
     char name[DEVICE_NAME_SIZE], size[SIZE_STR_SIZE];
-    size_t printed = 0;
 
     for (uint32_t i = 0; i < vec->element_count; ++i) {
         const drive_mt *part = &drives[i];
@@ -79,7 +73,7 @@ static void print_partitions(const Vec *vec, const drive_mt *drive, size_t name_
         device_basename(part->name, name, sizeof(name));
         ui_format_size(part->size, size, sizeof(size));
 
-        printf("          %s■%s ", square_color(printed++), RST);
+        fputs("            ", stdout);
         ui_pad(name, name_width);
         printf(" %*s", PART_COL_SIZE, size);
 
@@ -104,7 +98,7 @@ void cl_print_plan(const Vec *vec, const drive_mt *src, const drive_mt *dest, ui
     device_basename(dest->name, dest_name, sizeof(dest_name));
     snprintf(dest_note, sizeof(dest_note), "becomes a copy of %s, its old data is replaced", src_name);
 
-    printf("\n  %s%s▍ Clone%s  %s%s → %s%s\n\n", BOLD, PURPLE, RST, GRAY, src_name, dest_name, RST);
+    printf("\n  %sClone%s  %s%s → %s%s\n\n", BOLD, RST, GRAY, src_name, dest_name, RST);
     cl_print_side("from", "only read, nothing on it changes", GRAY, vec, src, src_size);
     putchar('\n');
     cl_print_side("to", dest_note, YELLOW, vec, dest, dest_size);
@@ -120,7 +114,7 @@ bool cl_confirm_clone(const char *src_path, const char *dest_path, uint64_t dest
     char size[SIZE_STR_SIZE];
     ui_format_size(dest_size, size, sizeof(size));
 
-    return prompt_confirm("%s%s!%s copy %s%s%s to %s%s%s%s %s(%s)%s?", BOLD, YELLOW, RST, BOLD, src_path, RST, BOLD, PURPLE, dest_path, RST, GRAY, size, RST);
+    return prompt_confirm("%s%s!%s copy %s%s%s to %s%s%s %s(%s)%s?", BOLD, YELLOW, RST, BOLD, src_path, RST, BOLD, dest_path, RST, GRAY, size, RST);
 }
 
 void cl_print_progress(uint64_t done, uint64_t total, double seconds) {
@@ -142,9 +136,8 @@ void cl_print_progress(uint64_t done, uint64_t total, double seconds) {
 
     printf("\r  ");
     ui_progress((double)done / (double)total, PROGRESS_BAR_WIDTH);
-    printf("  %s", GRAY);
+    fputs("  ", stdout);
     ui_pad(tail, PROGRESS_TAIL_WIDTH);
-    fputs(RST, stdout);
     fflush(stdout);
 }
 

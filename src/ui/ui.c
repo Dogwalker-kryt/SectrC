@@ -11,9 +11,9 @@ static const char *const banner_lines[BANNER_LINES] = {
     "┗━┛┗━╸┗━╸ ╹ ╹┗╸┗━╸",
 };
 
-/* purple -> grayish purple -> gray */
+/* cyan -> grayish cyan -> gray */
 static const char *const banner_colors[BANNER_LINES] = {
-    "\033[1;38;5;99m", "\033[1;38;5;103m", "\033[1;38;5;245m",
+    "\033[1;38;5;80m", "\033[1;38;5;109m", "\033[1;38;5;245m",
 };
 
 void ui_banner(void) {
@@ -80,13 +80,13 @@ void ui_bar(double fraction, size_t width) {
     if (fraction > 1.0) fraction = 1.0;
 
     size_t filled = (size_t)(fraction * (double)width + 0.5);
-    const char *color = fraction < 0.70 ? GREEN : fraction < 0.90 ? YELLOW : RED;
+    const char *color = fraction < 0.80 ? "" : fraction < 0.90 ? YELLOW : RED;
 
     fputs(color, stdout);
     for (size_t i = 0; i < filled; ++i) fputs("█", stdout);
     fputs(GRAY, stdout);
     for (size_t i = filled; i < width; ++i) fputs("░", stdout);
-    printf("%s %s%s%3.0f%%%s", RST, BOLD, color, fraction * 100.0, RST);
+    printf("%s %s%s%3.0f%%%s", RST, fraction < 0.90 ? "" : BOLD, color, fraction * 100.0, RST);
 }
 
 void ui_progress(double fraction, size_t width) {
@@ -95,7 +95,6 @@ void ui_progress(double fraction, size_t width) {
 
     size_t filled = (size_t)(fraction * (double)width);
 
-    fputs(PURPLE, stdout);
     for (size_t i = 0; i < filled; ++i) fputs("━", stdout);
     fputs(GRAY, stdout);
     for (size_t i = filled; i < width; ++i) fputs("─", stdout);
@@ -112,7 +111,19 @@ void ui_ok(const char *fmt, ...) {
 }
 
 void ui_section(const char *title) {
-    printf("\n  %s%s%s%s\n", BOLD, PURPLE, title, RST);
+    printf("\n  %s%s%s\n", BOLD, title, RST);
+}
+
+void ui_disk(const char *name) {
+    printf("%s%s%s%s", BOLD, CYAN, name, RST);
+}
+
+void ui_info(const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    printf(" %s·%s ", GRAY, RST);
+    vprintf(fmt, args);
+    va_end(args);
 }
 
 const char *ui_bus_label(const char *bus) {

@@ -162,6 +162,8 @@ sectrc [options]
   --stand-alone      -sa                 Disable config loading and logging (must be the first argument)
   --no-config        -ncfg               Disable config loading (must be the first argument)
   --bypass-security  -y                  Skip the "are you sure" questions
+  --quick            -qk                 With --overwrite: only clear the partition table and the filesystems
+  --examples         -e                  Show the help with examples (-h -e)
   --view-logs        -vl    [lines]      Show the log, all lines or the last N (root)
   --clear-logs       -cl                 Clear the log file (root)
   --list             -l     [disk-name]  List disks, or only one disk / partition
@@ -227,7 +229,8 @@ sudo ./sectrc -vl 20
 
 ### Destructive operations
 
-- `--overwrite` uses the first method the device supports: secure discard, discard, then writing zeros. After each one it reads the whole disk back, and if something isn't zero, it goes on to the next method. A plain **discard does not guarantee** that the old data is gone; it depends on the drive.
+- `--overwrite` uses the first method the device supports: secure discard, discard, then writing zeros. After a discard it reads the whole disk back, and if something isn't zero, it goes on to the next method. Writing zeros checks every 64 MiB right after writing them. A plain **discard does not guarantee** that the old data is gone; it depends on the drive.
+- `--overwrite sdb --quick` only clears the first and last 1 MiB of the disk and of every partition on it. The disk looks empty afterwards and it takes about a second, but **the old files can still be recovered**. Use it to reuse a disk, not to give it away.
 - `--clone` needs a target that is at least as big as the source. Afterwards both have the same UUIDs.
 - `--flash-iso` copies the ISO byte for byte onto the disk, then reads it back and compares it. It only takes ISOs with a boot sector for USB, like most Linux ISOs. Windows ISOs usually need a special tool.
 - All of them refuse devices that are mounted or otherwise in use, and they refuse to run without a terminal to ask on unless you pass `-y`.

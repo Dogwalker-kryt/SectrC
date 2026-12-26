@@ -10,6 +10,7 @@
 
 typedef struct globals_t {
     bool bypass_security_code;
+    bool quick_erase;
     bool no_log;
     bool no_color;
     bool stand_alone;
@@ -30,6 +31,7 @@ char *build_config_path(const char *file);
 
 __always_inline void set_globals(void) {
     globals.bypass_security_code = false;
+    globals.quick_erase = false;
     globals.no_log = false;
     globals.no_color = false;
     globals.stand_alone = false;

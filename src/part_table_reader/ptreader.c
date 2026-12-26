@@ -7,7 +7,7 @@
 #include <errno.h>
 
 
-pd_t *part_table(pd_t *partition_table, const uint8_t *entry) {
+pt_t *part_table(pt_t *partition_table, const uint8_t *entry) {
     if (unlikely(!partition_table || !entry)) return NULL;
     
     partition_table->type = entry[4];
@@ -104,7 +104,7 @@ bool partition_table_info(const char *disk) {
     }
 
 
-    pd_t mbr_parts[MBR_MAX_PARTS];
+    pt_t mbr_parts[MBR_MAX_PARTS];
     gpt_part_t gpt_parts[GPT_MAX_PARTS];
     const void *parts = NULL;
     size_t count = 0;

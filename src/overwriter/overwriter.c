@@ -10,7 +10,9 @@
 #include "../spinner/spinner.h"
 #include "../ui/ui.h"
 #include "../bytes/bytes.h"
+#include "../part_table_reader/ptreader.h"
 #include <errno.h>
+#include <fcntl.h>
 #include <inttypes.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -60,7 +62,6 @@ static om_result_t check_zero(fd_t fd, uint64_t size) {
 
     om_result_t result = OM_FAILED;
     uint64_t checked = 0;
-    uint64_t last_percent = 0;
     uint8_t *buffer = (uint8_t*)calloc(ZERO_CHECK_READ_BUFF_SIZE, sizeof(uint8_t));
     if (!buffer) {
         ERR(ERRC_AllocationFault, NULL, "Failed to allocate the zero check buffer");
@@ -84,12 +85,7 @@ static om_result_t check_zero(fd_t fd, uint64_t size) {
             goto out;
         }
         checked += read;
-
-        const uint64_t percent = checked * 100 / size;
-        if (percent != last_percent) {
-            print_progress(checked, size);
-            last_percent = percent;
-        }
+        print_progress(checked, size);
     }
     result = OM_DONE;
 
@@ -130,65 +126,78 @@ static om_result_t om_perform_discard(int32_t fd, uint64_t size) {
     return OM_FAILED;
 }
 
+static bool use_direct_io(fd_t fd) {
+    const int32_t flags = fcntl(fd, F_GETFL);
+    if (flags >= 0 && fcntl(fd, F_SETFL, flags | O_DIRECT) == 0) return true;
+
+    ERR(ERRC_IOError, NULL, "Failed to turn on direct access to the drive; %s", strerror(errno));
+    return false;
+}
+
+/**
+ * @brief Writes zeros to the whole drive and reads every 64 MiB back to check them, before it goes on.
+ *
+ * O_DIRECT skips the page cache, so the check sees the disk and not the zeros in the RAM.
+ */
 static bool om_perform_zeroout(int32_t fd, uint64_t size) {
-    char *write_buffer = calloc(WRITE_BUFFER_SIZE, 1);
-    if (!write_buffer) {
-        ERR(ERRC_AllocationFault, NULL, "Failed to allocate zero-fill buffer");
-        return false;
+    bool result = false;
+    uint64_t written = 0, checked = 0;
+
+    uint8_t *write_buffer = aligned_alloc(_4096_aligned, WRITE_BUFFER_SIZE);
+    uint8_t *read_buffer = aligned_alloc(_4096_aligned, WRITE_BUFFER_SIZE);
+    if (!write_buffer || !read_buffer) {
+        ERR(ERRC_AllocationFault, NULL, "Failed to allocate the zero-fill buffers");
+        goto out;
     }
-    uint64_t written = 0, started = 0, flushed = 0;
-    uint64_t last_percent = 0;
+    memset(write_buffer, 0, WRITE_BUFFER_SIZE);
+
+    if (!use_direct_io(fd)) goto out;
 
     print_progress(0, size);
     while (written < size) {
         const size_t to_write = (size_t)MIN((uint64_t)WRITE_BUFFER_SIZE, size - written);
-        const ssize_t result = write(fd, write_buffer, to_write);
+        const ssize_t put = write(fd, write_buffer, to_write);
 
-        if (result < 0 && errno == EINTR) continue;
-        if (result <= 0) {
-            putchar('\n');
-            ERR(ERRC_IOError, NULL, "Failed to write zeros to drive at byte %" PRIu64 ": %s", written, result < 0 ? strerror(errno) : "no space left");
-            free(write_buffer);
-            return false;
+        if (put < 0 && errno == EINTR) continue;
+        if (put <= 0) {
+            ERR(ERRC_IOError, NULL, "Failed to write zeros to drive at byte %" PRIu64 ": %s", written, put < 0 ? strerror(errno) : "no space left");
+            goto out;
         }
 
-        written += (uint64_t)result;
-        if (written - started < SYNC_CHUNK_SIZE && written < size) continue;
+        written += (uint64_t)put;
+        print_progress((written + checked) / 2, size);
+        if (written - checked < SYNC_CHUNK_SIZE && written < size) continue;
 
-        if (started > flushed && sync_file_range(fd, (off_t)flushed, (off_t)(started - flushed), SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER) != 0) {
-            putchar('\n');
-            ERR(ERRC_IOError, NULL, "Failed to write zeros to drive at byte %" PRIu64 ": %s", flushed, strerror(errno));
-            free(write_buffer);
-            return false;
+        if (fdatasync(fd) != 0) {
+            ERR(ERRC_IOError, NULL, "Failed to flush zeros to drive before byte %" PRIu64 ": %s", written, strerror(errno));
+            goto out;
         }
-        flushed = started;
 
-        if (sync_file_range(fd, (off_t)started, (off_t)(written - started), SYNC_FILE_RANGE_WRITE) != 0) {
-            putchar('\n');
-            ERR(ERRC_IOError, NULL, "Failed to write zeros to drive at byte %" PRIu64 ": %s", started, strerror(errno));
-            free(write_buffer);
-            return false;
-        }
-        started = written;
+        while (checked < written) {
+            const size_t to_read = (size_t)MIN((uint64_t)WRITE_BUFFER_SIZE, written - checked);
+            const ssize_t got = pread(fd, read_buffer, to_read, (off_t)checked);
 
-        const uint64_t percent = flushed * 100 / size;
-        if (percent != last_percent) {
-            print_progress(flushed, size);
-            last_percent = percent;
+            if (got < 0 && errno == EINTR) continue;
+            if (got <= 0) {
+                ERR(ERRC_IOError, NULL, "Failed to read the disk at byte %" PRIu64 " while checking: %s", checked, got < 0 ? strerror(errno) : "it ends too early");
+                goto out;
+            }
+            if (!is_zero(read_buffer, (size_t)got)) {
+                ERR(ERRC_CorruptedData, NULL, "Zero verification failed, there is still data after byte %" PRIu64 " although zeros were written", checked);
+                goto out;
+            }
+
+            checked += (uint64_t)got;
+            print_progress((written + checked) / 2, size);
         }
     }
+    result = true;
 
-    if (fsync(fd) != 0) {
-        putchar('\n');
-        ERR(ERRC_IOError, NULL, "Failed to flush zeros to drive; %s", strerror(errno));
-        free(write_buffer);
-        return false;
-    }
-    print_progress(size, size);
+out:
     putchar('\n');
-
     free(write_buffer);
-    return true;
+    free(read_buffer);
+    return result;
 }
 
 static bool erase(int32_t fd, uint64_t size, const char *queue_disk_name, const char **method) {
@@ -211,13 +220,117 @@ static bool erase(int32_t fd, uint64_t size, const char *queue_disk_name, const 
         if (result == OM_DONE) { *method = "discard"; return true; }
     }
 
-    printf("  %swriting zeros, this can take long%s\n", GRAY, RST);
+    printf("  %swriting zeros and checking them, this can take long%s\n", GRAY, RST);
     if (!om_perform_zeroout(fd, size)) return false;
     *method = "zero fill";
+    return true;
+}
 
-    const om_result_t result = check_zero(fd, size);
-    if (result == OM_NOT_ZERO) ERR(ERRC_CorruptedData, NULL, "Zero verification failed, there is still data on the disk after writing zeros");
-    return result == OM_DONE;
+typedef struct {
+    uint64_t start;
+    uint64_t size;
+} disk_range_t;
+
+/**
+ * @brief Reads where the partitions are (in bytes) from the table on the disk. Without a readable table there are none.
+ */
+static size_t find_partitions(fd_t fd, disk_range_t ranges[GPT_MAX_PARTS]) {
+    uint8_t pt_entry[PT_SIZE];
+    if (!read_pt(fd, pt_entry) || pt_entry[510] != 0x55 || pt_entry[511] != 0xAA) return 0;
+
+    size_t count = 0;
+    if (check_gpt(pt_entry)) {
+        gpt_part_t gpt_parts[GPT_MAX_PARTS];
+        if (!read_gpt(fd, gpt_parts, &count)) {
+            printf("  %scan't read the GPT, clearing only the start and end of the disk%s\n", YELLOW, RST);
+            return 0;
+        }
+        for (size_t i = 0; i < count; ++i) ranges[i] = (disk_range_t){gpt_parts[i].first_sector * PT_SECTOR_SIZE, gpt_parts[i].sector_count * PT_SECTOR_SIZE};
+        return count;
+    }
+
+    for (size_t i = 0; i < MBR_MAX_PARTS; ++i) {
+        const uint8_t *entry = pt_entry + 446 + i * 16;
+        pt_t part;
+        if (entry[4] == 0 || !part_table(&part, entry)) continue;
+        ranges[count++] = (disk_range_t){part.first_sector * PT_SECTOR_SIZE, part.sector_count * PT_SECTOR_SIZE};
+    }
+    return count;
+}
+
+static bool clear_range(fd_t fd, const uint8_t *zeros, uint8_t *read_buffer, uint64_t start, size_t len) {
+    for (size_t done = 0; done < len;) {
+        const ssize_t put = pwrite(fd, zeros, len - done, (off_t)(start + done));
+        if (put < 0 && errno == EINTR) continue;
+        if (put <= 0) {
+            ERR(ERRC_IOError, NULL, "Failed to write zeros to drive at byte %" PRIu64 ": %s", start + done, put < 0 ? strerror(errno) : "no space left");
+            return false;
+        }
+        done += (size_t)put;
+    }
+
+    if (fdatasync(fd) != 0) {
+        ERR(ERRC_IOError, NULL, "Failed to flush zeros to drive at byte %" PRIu64 ": %s", start, strerror(errno));
+        return false;
+    }
+
+    for (size_t done = 0; done < len;) {
+        const ssize_t got = pread(fd, read_buffer, len - done, (off_t)(start + done));
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) {
+            ERR(ERRC_IOError, NULL, "Failed to read the disk at byte %" PRIu64 " while checking: %s", start + done, got < 0 ? strerror(errno) : "it ends too early");
+            return false;
+        }
+        if (!is_zero(read_buffer, (size_t)got)) {
+            ERR(ERRC_CorruptedData, NULL, "Zero verification failed, there is still data after byte %" PRIu64 " although zeros were written", start + done);
+            return false;
+        }
+        done += (size_t)got;
+    }
+    return true;
+}
+
+/**
+ * @brief Clears the first and last 1 MiB, that is where partition tables and filesystems have their signatures.
+ */
+static bool clear_ends(fd_t fd, const uint8_t *zeros, uint8_t *read_buffer, uint64_t start, uint64_t size) {
+    const size_t len = (size_t)MIN((uint64_t)_1MiB, size);
+    return clear_range(fd, zeros, read_buffer, start, len) && clear_range(fd, zeros, read_buffer, start + size - len, len);
+}
+
+/**
+ * @brief Clears only the ends of the disk and of every partition on it. The files in between can still be recovered.
+ *
+ * The table is read before it gets cleared, and before O_DIRECT, because the PT reader uses unaligned buffers.
+ */
+static bool fast_erase(fd_t fd, uint64_t size, bool whole_disk) {
+    bool result = false;
+    uint8_t *zeros = aligned_alloc(_4096_aligned, _1MiB);
+    uint8_t *read_buffer = aligned_alloc(_4096_aligned, _1MiB);
+    if (!zeros || !read_buffer) {
+        ERR(ERRC_AllocationFault, NULL, "Failed to allocate zero buffer");
+        goto out;
+    }
+    memset(zeros, 0, _1MiB);
+
+    disk_range_t parts[GPT_MAX_PARTS];
+    const size_t count = whole_disk ? find_partitions(fd, parts) : 0;
+
+    if (!use_direct_io(fd)) goto out;
+    if (!clear_ends(fd, zeros, read_buffer, 0, size)) goto out;
+
+    for (size_t i = 0; i < count; ++i) {
+        if (parts[i].start >= size || parts[i].size == 0) continue;
+        if (!clear_ends(fd, zeros, read_buffer, parts[i].start, MIN(parts[i].size, size - parts[i].start))) goto out;
+    }
+
+    if (whole_disk && ioctl(fd, BLKRRPART) != 0) printf("  %sreplug the disk, Linux still remembers the old partitions%s\n", GRAY, RST);
+    result = true;
+
+out:
+    free(zeros);
+    free(read_buffer);
+    return result;
 }
 
 
@@ -287,6 +400,7 @@ bool disk_overwrite(const char *disk_name) {
     char size_str[16];
     ui_format_size(size, size_str, sizeof(size_str));
 
+    const bool whole_disk = target->parent[0] == '\0';
     print_erase_list(&vec, target);
     vec_free(&vec);
 
@@ -297,7 +411,7 @@ bool disk_overwrite(const char *disk_name) {
             return false;
         }
 
-        if (!ow_confirm_erase(device_path, size_str)) {
+        if (!ow_confirm_erase(device_path, size_str, globals.quick_erase)) {
             ow_print_cancelled();
 
             LOG_INFO_FMT("Overwrite of %s cancelled by user", device_path);
@@ -310,8 +424,8 @@ bool disk_overwrite(const char *disk_name) {
     LOG_INFO_FMT("Overwrite of %s (%" PRIu64 " bytes) started%s", device_path, size, (globals.bypass_security_code ? " without confirmation" : ""));
 
     putchar('\n');
-    const char *method = NULL;
-    const bool ok = erase(fd, size, queue_disk_name, &method);
+    const char *method = "quick, old files can still be recovered";
+    const bool ok = globals.quick_erase ? fast_erase(fd, size, whole_disk) : erase(fd, size, queue_disk_name, &method);
     close_drive(fd);
 
     if (!ok) return false;

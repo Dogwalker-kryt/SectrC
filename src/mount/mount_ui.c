@@ -13,5 +13,5 @@ void print_mounted(const drive_mt *drive, const char *mountpoint, bool read_only
 
     if (read_only) printf("    %s%s!%s mounted read-only, the drive is write-protected\n", BOLD, YELLOW, RST);
     if (created) printf("    %screated %s%s\n", GRAY, mountpoint, RST);
-    printf("    %sunmount with%s %s%s -umnt %s%s\n\n", GRAY, RST, CYAN, ui_program_name, mountpoint, RST);
+    printf("    %sunmount with%s %s -umnt %s\n\n", GRAY, RST, ui_program_name, mountpoint);
 }

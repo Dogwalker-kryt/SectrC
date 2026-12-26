@@ -24,6 +24,9 @@
 #define NOT_EXIT_AFTER false
 
 #define KiB 1024
+#define _4096_aligned 4096
+
+#define _1MiB (uint32_t)(KiB * KiB)
 
 #ifndef PATH_MAX
 #define PATH_MAX 4096

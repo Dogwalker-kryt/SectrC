@@ -59,9 +59,11 @@ static void print_header(const drive_mt *disk) {
     device_basename(disk->name, name, sizeof(name));
     ui_format_size(disk->size, size, sizeof(size));
 
-    printf("\n  %s%s▍ Health%s  %s%s%s", BOLD, PURPLE, RST, BOLD, name, RST);
-    if (disk->model[0]) printf("  %s", disk->model);
-    printf("  %s·  %s  ·  %s%s\n", GRAY, ui_bus_label(disk->bus), size, RST);
+    printf("\n  %sHealth%s  ", BOLD, RST);
+    ui_disk(name);
+    if (disk->model[0]) ui_info("%s", disk->model);
+    ui_info("%s", ui_bus_label(disk->bus));
+    ui_info("%s\n", size);
 }
 
 static void print_verdict(HEALTH_LEVEL level, const char *reason) {

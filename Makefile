@@ -24,7 +24,7 @@ endif
 NATIVE_STAMP := $(BUILD_DIR)/.native
 
 # Debug flags
-DEBUG_CFLAGS := -Wall -Wextra -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -g -O0 -fno-omit-frame-pointer -pthread
+DEBUG_CFLAGS := -Wall -Wextra -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -g -O0 -fno-omit-frame-pointer -pthread -mavx2
 DEBUG_LDFLAGS := -lcrypto -ludev -lblkid -pthread
 
 # Version: taken from the latest git tag (e.g. v0.3.1, or v0.3.1-4-gabc1234

@@ -35,6 +35,16 @@ expect() {
 expect 0 "SectrC" -v
 expect 0 "OPTIONS" -h
 expect 0 "USAGE"
+expect 0 "EXAMPLES" -h -e
+expect 0 "EXAMPLES" -e -h
+expect 0 "EXAMPLES" --examples
+expect 1 "Missing value for option: '-ow'" -ow -e
+if "$BIN" -h | grep -q EXAMPLES; then
+    failed=$((failed + 1))
+    echo "    FAIL  ox -h: shows the examples without -e"
+else
+    passed=$((passed + 1))
+fi
 expect 0 "" -l
 expect 1 "Unknown option: '-q'" -q
 expect 1 "cannot be empty" --list=
@@ -47,6 +57,10 @@ expect 1 "No disk or partition matched '$NAME'" -l "$NAME"
 expect 1 "No disk or partition named '$NAME'" -i "$NAME"
 expect 1 "$NAME" -fp "$NAME"
 expect 1 "" -ow "$NAME"
+expect 1 "" -ow "$NAME" --quick
+expect 1 "" -qk -ow "$NAME"
+expect 1 "Missing value for option: '-ow'" -ow --quick
+expect 0 "OPTIONS" --quick
 expect 1 "" -cp "$NAME:$NAME-2"
 expect 1 "" -hl "$NAME"
 expect 1 "" -mnt "$NAME:$WORK/mnt"

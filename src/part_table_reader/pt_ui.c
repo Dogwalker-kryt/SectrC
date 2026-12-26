@@ -116,20 +116,20 @@ static void print_range(uint64_t first_sector, uint64_t sector_count) {
     ui_format_size(start + size, end_str, sizeof(end_str));
     ui_format_size(size, size_str, sizeof(size_str));
 
-    printf("%*s%*s%s%*s%s", COL_NUM, start_str, COL_NUM, end_str, BOLD, COL_NUM, size_str, RST);
+    printf("%*s%*s%*s", COL_NUM, start_str, COL_NUM, end_str, COL_NUM, size_str);
 }
 
 static void print_branch(bool last) {
-    printf("    %s%s%s %s", GRAY, last ? "└─" : "├─", RST, BOLD);
+    printf("    %s%s%s ", GRAY, last ? "└─" : "├─", RST);
 }
 
-static void print_mbr_table(const pd_t *parts, size_t count) {
+static void print_mbr_table(const pt_t *parts, size_t count) {
     printf("%s       %-*s %-*s%*s%*s%*s  %*s%s\n", GRAY, COL_TYPE, "TYPE", COL_ID, "ID", COL_NUM, "START", COL_NUM, "END", COL_NUM, "SIZE", COL_NUM, "SECTOR", RST);
 
     for (size_t i = 0; i < count; ++i) {
         print_branch(i + 1 == count);
         ui_pad(pt_type_name(parts[i].type), COL_TYPE);
-        printf("%s %s%02x%s%*s", RST, CYAN, parts[i].type, RST, COL_ID - 2, "");
+        printf(" %02x%*s", parts[i].type, COL_ID - 2, "");
         print_range(parts[i].first_sector, parts[i].sector_count);
         printf("  %s%*" PRIu32 "%s\n", GRAY, COL_NUM, parts[i].first_sector, RST);
     }
@@ -144,16 +144,18 @@ static void print_gpt_table(const gpt_part_t *parts, size_t count) {
 
         print_branch(i + 1 == count);
         ui_pad(gpt_type_name(parts[i].type), COL_GPT_TYPE);
-        printf("%s %s", RST, CYAN);
+        putchar(' ');
         ui_pad(name[0] ? name : "-", COL_GPT_NAME);
-        fputs(RST, stdout);
         print_range(parts[i].first_sector, parts[i].sector_count);
         putchar('\n');
     }
 }
 
 void pt_print_table(const char *disk, const void *parts, size_t count, bool gpt) {
-    printf("\n  %s%s●%s %s%s%s  %s%s · %zu %s%s\n", BOLD, CYAN, RST, BOLD, disk, RST, GRAY, gpt ? "GPT" : "MBR", count, count == 1 ? "partition" : "partitions", RST);
+    fputs("\n  ", stdout);
+    ui_disk(disk);
+    ui_info("%s", gpt ? "GPT" : "MBR");
+    ui_info("%zu %s\n", count, count == 1 ? "partition" : "partitions");
 
     if (count == 0) printf("    %s└─ no partitions%s\n", GRAY, RST);
     else if (gpt) print_gpt_table(parts, count);

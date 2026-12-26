@@ -45,7 +45,7 @@ static void test_details(void) {
     free(out);
 
     out = list("/dev/sda", &found);
-    CHECK(found && count_of(out, "●") == 3, "a disk shows itself and its partitions");
+    CHECK(found && count_of(out, "Filesystem") == 3, "a disk shows itself and its partitions");
     free(out);
 
     out = list("/home/me/sda", &found);

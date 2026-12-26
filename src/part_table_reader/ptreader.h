@@ -29,7 +29,7 @@ typedef struct partition_table {
     uint8_t type;
     uint32_t first_sector;
     uint32_t sector_count;
-} pd_t;
+} pt_t;
 
 typedef struct {
     uint8_t type[GPT_TYPE_SIZE];
@@ -39,7 +39,7 @@ typedef struct {
 } gpt_part_t;
 
 
-pd_t *part_table(pd_t *partition_table, const uint8_t *entry);
+pt_t *part_table(pt_t *partition_table, const uint8_t *entry);
 
 uint8_t *read_pt(fd_t fd, uint8_t *dest);
 

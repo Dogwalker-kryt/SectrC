@@ -5,7 +5,7 @@
 #include <sys/stat.h>
 
 globals_t globals = {
-    false, false, false, false,
+    false, false, false, false, false,
     {NULL, NULL, NULL},
     {NULL, NULL, NULL}
 };

@@ -22,7 +22,7 @@ static bool read_disk(const uint8_t *sector, size_t size, char **out) {
     capture_t capture;
     capture_start(&capture, STDOUT_FILENO);
     const bool ok = partition_table_info(path);
-    *out = capture_end(&capture);
+    *out = drop_bold(capture_end(&capture));
     return ok;
 }
 

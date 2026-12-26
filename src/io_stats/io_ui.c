@@ -18,7 +18,9 @@ static void print_field(const char *key, const char *value) {
 }
 
 void print_io_stats(const char *disk_name, const io_stats_fmt *fmt_stats) {
-    printf("\n  %s%s▍ I/O stats%s  %s%s%s  %s·  since boot%s\n", BOLD, PURPLE, RST, BOLD, disk_name, RST, GRAY, RST);
+    printf("\n  %sI/O stats%s  ", BOLD, RST);
+    ui_disk(disk_name);
+    ui_info("since boot\n");
 
     ui_section("Reads");
     print_field("completed", fmt_stats->data[completed_reads]);

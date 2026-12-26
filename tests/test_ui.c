@@ -98,6 +98,41 @@ static void test_bars(void) {
     free(out);
 }
 
+static void check_bar_color(double fraction, bool yellow, bool red) {
+    capture_t capture;
+    capture_start(&capture, STDOUT_FILENO);
+    ui_bar(fraction, 10);
+    char *out = capture_end(&capture);
+    CHECK((strstr(out, "\033[33m") != NULL) == yellow && (strstr(out, "\033[31m") != NULL) == red, "bar color at %.0f%%: '%s'", fraction * 100.0, out);
+    free(out);
+}
+
+static void test_colors(void) {
+    const bool no_color = globals.no_color;
+
+    globals.no_color = false;
+    check_bar_color(0.79, false, false);
+    check_bar_color(0.80, true, false);
+    check_bar_color(0.89, true, false);
+    check_bar_color(0.90, false, true);
+
+    globals.no_color = true;
+    capture_t capture;
+    capture_start(&capture, STDOUT_FILENO);
+    ui_banner();
+    ui_ok("x");
+    ui_section("x");
+    ui_disk("sda");
+    ui_info("%s", "USB");
+    ui_bar(0.95, 10);
+    ui_progress(0.5, 10);
+    char *out = drop_bold(capture_end(&capture));
+    CHECK(strchr(out, '\033') == NULL && strstr(out, "sda · USB"), "only bold and reset without color: '%s'", out);
+    free(out);
+
+    globals.no_color = no_color;
+}
+
 static void test_text(void) {
     capture_t capture;
 
@@ -127,6 +162,7 @@ int main(void) {
     test_bus_label();
     test_pad();
     test_bars();
+    test_colors();
     test_text();
     return test_done("ui");
 }

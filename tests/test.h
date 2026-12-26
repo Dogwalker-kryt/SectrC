@@ -84,6 +84,19 @@ static inline char *capture_end(capture_t *capture) {
     return text;
 }
 
+/**
+ * @brief Removes the bold and reset codes in place. They are printed even with --no-color, that is wanted.
+ */
+static inline char *drop_bold(char *text) {
+    char *to = text;
+    for (const char *from = text; *from;) {
+        if (strncmp(from, "\033[1m", 4) == 0 || strncmp(from, "\033[0m", 4) == 0) from += 4;
+        else *to++ = *from++;
+    }
+    *to = '\0';
+    return text;
+}
+
 static inline size_t count_of(const char *text, const char *needle) {
     size_t count = 0;
     for (const char *p = strstr(text, needle); p; p = strstr(p + strlen(needle), needle)) ++count;
@@ -225,6 +238,7 @@ static inline void fake_clear(void) {
     fake_umount_errno = 0;
     fake_umount_target[0] = '\0';
     globals.bypass_security_code = false;
+    globals.quick_erase = false;
     err_reset();
 }
 

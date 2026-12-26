@@ -26,7 +26,7 @@ static void bug_no_color(void) {
     capture_start(&capture, STDOUT_FILENO);
     ui_ok("x");
     char *out = capture_end(&capture);
-    BUG(2, strchr(out, '\033') == NULL, "--no-color / NO_COLOR still print BOLD, RST and GRAY escape codes (color.h)");
+    BUG(2, strchr(drop_bold(out), '\033') == NULL, "--no-color / NO_COLOR still print colors, only bold and reset are wanted (color.h)");
     free(out);
 }
 

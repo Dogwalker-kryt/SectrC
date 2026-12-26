@@ -16,6 +16,6 @@ const char *gpt_type_name(const uint8_t type[GPT_TYPE_SIZE]);
 /**
  * @brief Prints all partitions with type, start, end and size, on a GPT disk also their names.
  *
- * @param parts array of gpt_part_t if @p gpt is true, else of pd_t
+ * @param parts array of gpt_part_t if @p gpt is true, else of pt_t
  */
 void pt_print_table(const char *disk, const void *parts, size_t count, bool gpt);

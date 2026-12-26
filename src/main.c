@@ -26,6 +26,7 @@ typedef struct help_context_t {
     const args_t *options;
     size_t option_count;
     const char *program_name;
+    bool examples;
 } help_context_t;
 
 static help_context_t help_context;
@@ -35,12 +36,29 @@ static void print_example(const char *args, const char *description) {
     printf("%*s%s%s%s\n", (int32_t)(22 - strlen(args)), "", GRAY, description, RST);
 }
 
+static void print_examples(void) {
+    ui_section("EXAMPLES");
+    print_example("--list", "all disks and partitions");
+    print_example("-l nvme0n1", "details for one disk and its partitions");
+    print_example("-pt sdb", "partition table of a disk (needs sudo)");
+    print_example("-i nvme0n1", "I/O stats of a disk since boot");
+    print_example("-hl nvme0n1", "SMART health of a disk (needs sudo)");
+    print_example("-fp /dev/sda", "fingerprint a drive");
+    print_example("-mnt sdb1:/mnt/usb", "mount a partition (needs sudo)");
+    print_example("-umnt /mnt/usb", "unmount it again (needs sudo)");
+    print_example("-ow sdb", "erase a disk (asks first, needs sudo)");
+    print_example("-ow sdb --quick", "only clear its partition table and filesystems");
+    print_example("-cp sda:sdb", "clone sda onto sdb (asks first, needs sudo)");
+    print_example("-iso linux.iso:sdb", "write an ISO to a USB stick (asks first, needs sudo)");
+    print_example("-vl 20", "last 20 log lines (needs sudo)");
+}
+
 static bool handle_help(const char *value, void *context) {
     (void)value;
     const help_context_t *help = (const help_context_t *)context;
 
     ui_banner();
-    printf("\n  %sLinux disk inspection tool%s  %s·  %s%s\n", BOLD, RST, GRAY, SECTRC_VERSION, RST);
+    printf("\n  Linux disk inspection tool  %s·  %s%s\n", GRAY, SECTRC_VERSION, RST);
 
     ui_section("USAGE");
     printf("    %s%s%s %s[options]%s\n", CYAN, help->program_name, RST, GRAY, RST);
@@ -54,20 +72,11 @@ static bool handle_help(const char *value, void *context) {
         if (arg->value_mode == ARG_REQ_REQUIRED_VALUE) snprintf(value_name, sizeof(value_name), "<%s>", arg->value_name ? arg->value_name : "value");
         else if (arg->value_mode == ARG_REQ_OPTIONAL_VALUE) snprintf(value_name, sizeof(value_name), "[%s]", arg->value_name ? arg->value_name : "value");
 
-        printf("    %s%s%-4s%s %s%s%-14s%s %s%-12s%s %s\n", BOLD, CYAN, short_name, RST, BOLD, CYAN, arg->long_arg, RST, GRAY, value_name, RST, arg->description ? arg->description : "");
+        printf("    %s%-6s %-17s%s %s%-11s%s  %s\n", CYAN, short_name, arg->long_arg, RST, GRAY, value_name, RST, arg->description ? arg->description : "");
     }
 
-    ui_section("EXAMPLES");
-    print_example("--list", "all disks and partitions");
-    print_example("-l nvme0n1", "details for one disk and its partitions");
-    print_example("-fp /dev/sda", "fingerprint a drive");
-    print_example("-ow sdb", "erase a disk (asks first, needs sudo)");
-    print_example("-cp sda:sdb", "clone sda onto sdb (asks first, needs sudo)");
-    print_example("-i nvme0n1", "I/O stats of a disk since boot");
-    print_example("-hl nvme0n1", "SMART health of a disk (needs sudo)");
-    print_example("-vl 20", "last 20 log lines (needs sudo)");
+    if (help->examples) print_examples();
 
-    
     printf("\n  %sColor: %s\n  Stand-alone: %s", GRAY, globals.no_color ? "false" : "true", globals.stand_alone ? "true" : "false");
 
     char log_path[PATH_MAX];
@@ -144,8 +153,9 @@ static bool fingerprint(const char *value, void *context) {
     char hash[FINGERPRINT_SHA256_HEX_SIZE + 1];
     if (unlikely(!fingerprint_disk(value, hash))) return false;
 
-    printf("\n  %s%s◆%s %sFingerprint%s  %s%s%s\n", BOLD, PURPLE, RST, BOLD, RST, GRAY, value, RST);
-    printf("    %sSHA-256%s  %s%s%s%s\n\n", GRAY, RST, BOLD, GREEN, hash, RST);
+    printf("\n  %sFingerprint%s  ", BOLD, RST);
+    ui_disk(value);
+    printf("\n    %sSHA-256%s  %s\n\n", GRAY, RST, hash);
     return true;
 }
 
@@ -224,7 +234,9 @@ static const args_t arg_arr[] = {
     {"--no-log", "-nl", "Disables logging", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_nolog_true, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--stand-alone", "-sa", "Disables config loading and logging", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_standalone_true, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--no-config", "-ncfg", "Disables config loading", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_no_config_true, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--bypass-security", "-y", "bypass 'are you sure' qestions", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_bypass_security_code_true, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--bypass-security", "-y", "Bypass 'are you sure' questions", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_bypass_security_code_true, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--examples", "-e", "Show the help with examples (-h -e)", NO_VALUE_NAME, ARG_REQ_NO_VALUE, NULL, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--quick", "-qk", "Only clear partition table and filesystems (-ow sdb -qk)", NO_VALUE_NAME, ARG_REQ_NO_VALUE, NULL, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--view-logs", "-vl", "View log messages (default: all)", "lines", ARG_REQ_OPTIONAL_VALUE, abstract_view_logs, NO_CONTEXT, EXIT_AFTER},
     {"--clear-logs", "-cl", "Clear the log file", NO_VALUE_NAME, ARG_REQ_NO_VALUE, clean_logs, NO_CONTEXT, EXIT_AFTER},
     {"--list", "-l", "List disks, optionally filtered by disk or partition name", "disk-name", ARG_REQ_OPTIONAL_VALUE, list_drives, NO_CONTEXT, EXIT_AFTER},
@@ -260,6 +272,10 @@ int main(int argc, char **argv) {
     }
 
     help_context.program_name = ui_program_name;
+    for (int i = 1; i < argc; ++i) {
+        help_context.examples |= strcmp(argv[i], "-e") == 0 || strcmp(argv[i], "--examples") == 0;
+        globals.quick_erase |= strcmp(argv[i], "-qk") == 0 || strcmp(argv[i], "--quick") == 0;
+    }
 
     if (!isatty(STDOUT_FILENO) || getenv("NO_COLOR")) globals.no_color = true;
 
