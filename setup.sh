@@ -196,7 +196,7 @@ step "Building SectrC"
 
 JOBS=$(nproc 2>/dev/null || echo 2)
 run "Cleaning old build"   make clean
-run "Compiling and linking ${GRY}($JOBS jobs)${R}" make sectrc -j"$JOBS"
+run "Compiling and linking ${GRY}($JOBS jobs)${R}" make sectrc NATIVE=1 -j"$JOBS"
 [[ -x ./sectrc ]] || die "Build finished but ./sectrc was not produced"
 ok "Binary    ${B}$(du -h sectrc | cut -f1)${R}  ${GRY}$(./sectrc --no-color --version)${R}"
 

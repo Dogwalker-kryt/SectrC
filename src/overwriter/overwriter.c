@@ -9,6 +9,7 @@
 #include "../security/permission.h"
 #include "../spinner/spinner.h"
 #include "../ui/ui.h"
+#include "../bytes/bytes.h"
 #include <errno.h>
 #include <inttypes.h>
 #include <sys/ioctl.h>
@@ -23,6 +24,7 @@ typedef enum {
     OM_DONE,
     OM_UNSUPPORTED,
     OM_FAILED,
+    OM_NOT_ZERO,
 } om_result_t;
 
 static void close_drive(int32_t disk) {
@@ -49,6 +51,54 @@ static const support_t *check_support(const char *queue_disk_name, support_t *su
     return support;
 }
 
+#define ZERO_CHECK_READ_BUFF_SIZE (uint64_t)(1024 * 1024)
+static om_result_t check_zero(fd_t fd, uint64_t size) {
+    if (ioctl(fd, BLKFLSBUF) != 0) {
+        ERR(ERRC_IOError, NULL, "Failed to clear the disk cache before checking; %s", strerror(errno));
+        return OM_FAILED;
+    }
+
+    om_result_t result = OM_FAILED;
+    uint64_t checked = 0;
+    uint64_t last_percent = 0;
+    uint8_t *buffer = (uint8_t*)calloc(ZERO_CHECK_READ_BUFF_SIZE, sizeof(uint8_t));
+    if (!buffer) {
+        ERR(ERRC_AllocationFault, NULL, "Failed to allocate the zero check buffer");
+        return result;
+    }
+
+    printf("  %schecking that everything is zero%s\n", GRAY, RST);
+    print_progress(0, size);
+    while (checked < size) {
+        const uint64_t to_read = (uint64_t)MIN(ZERO_CHECK_READ_BUFF_SIZE, size - checked);
+        const ssize_t read = pread(fd, buffer, (size_t)to_read, (off_t)checked);
+
+        if (read < 0 && errno == EINTR) continue;
+        if (read <= 0) {
+            ERR(ERRC_IOError, NULL, "Failed to read the disk at byte %" PRIu64 " while checking: %s", checked, read < 0 ? strerror(errno) : "it ends too early");
+            goto out;
+        }
+
+        if (!is_zero(buffer, read)) {
+            result = OM_NOT_ZERO;
+            goto out;
+        }
+        checked += read;
+
+        const uint64_t percent = checked * 100 / size;
+        if (percent != last_percent) {
+            print_progress(checked, size);
+            last_percent = percent;
+        }
+    }
+    result = OM_DONE;
+
+out:
+    putchar('\n');
+    if (result == OM_NOT_ZERO) printf("  %sthere is still data on it%s\n", YELLOW, RST);
+    free(buffer);
+    return result;
+}
 
 static om_result_t om_perform_secure_discard(int32_t fd, uint64_t size) {
     uint64_t range[2] = {0, size};
@@ -147,22 +197,27 @@ static bool erase(int32_t fd, uint64_t size, const char *queue_disk_name, const 
 
     if (support.blksecurediscard) {
         printf("  %ssecure discard…%s\n", GRAY, RST);
-        const om_result_t result = om_perform_secure_discard(fd, size);
+        om_result_t result = om_perform_secure_discard(fd, size);
+        if (result == OM_DONE) result = check_zero(fd, size);
         if (result == OM_FAILED) return false;
         if (result == OM_DONE) { *method = "secure discard"; return true; }
     }
 
     if (support.blkdiscard) {
         printf("  %sdiscarding…%s\n", GRAY, RST);
-        const om_result_t result = om_perform_discard(fd, size);
+        om_result_t result = om_perform_discard(fd, size);
+        if (result == OM_DONE) result = check_zero(fd, size);
         if (result == OM_FAILED) return false;
         if (result == OM_DONE) { *method = "discard"; return true; }
     }
 
-    printf("  %swriting zeros, this can take hours%s\n", GRAY, RST);
+    printf("  %swriting zeros, this can take long%s\n", GRAY, RST);
     if (!om_perform_zeroout(fd, size)) return false;
     *method = "zero fill";
-    return true;
+
+    const om_result_t result = check_zero(fd, size);
+    if (result == OM_NOT_ZERO) ERR(ERRC_CorruptedData, NULL, "Zero verification failed, there is still data on the disk after writing zeros");
+    return result == OM_DONE;
 }
 
 

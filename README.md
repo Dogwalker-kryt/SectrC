@@ -106,6 +106,9 @@ tar -xzf sectrc-v*-linux-x86_64.tar.gz
 
 You still need the runtime libraries: `libssl`, `libudev` and `libblkid`. Most desktop distributions already have them.
 
+> [!TIP]
+> The prebuilt binaries and the `.deb` run on every x86-64 CPU. `./setup.sh` builds SectrC for exactly your CPU, so it can use AVX2 if you have it.
+
 ### Build from source
 
 **Dependencies** (Debian / Ubuntu):
@@ -137,6 +140,7 @@ make sectrc     # builds ./sectrc
 | Make target | What it does |
 |---|---|
 | `make sectrc` | Optimized build → `./sectrc` |
+| `make sectrc NATIVE=1` | Build for exactly your CPU, may not run on others (`setup.sh` uses this) |
 | `make` | The same build under the short development name → `./ox` |
 | `make debug` | Debug build with symbols, `-O0` → `./ox_debug` |
 | `make run` / `make run_debug` | Build, then run |
@@ -223,7 +227,7 @@ sudo ./sectrc -vl 20
 
 ### Destructive operations
 
-- `--overwrite` uses the first method the device supports: secure discard, discard, then writing zeros. A plain **discard does not guarantee** that the old data is gone; it depends on the drive.
+- `--overwrite` uses the first method the device supports: secure discard, discard, then writing zeros. After each one it reads the whole disk back, and if something isn't zero, it goes on to the next method. A plain **discard does not guarantee** that the old data is gone; it depends on the drive.
 - `--clone` needs a target that is at least as big as the source. Afterwards both have the same UUIDs.
 - `--flash-iso` copies the ISO byte for byte onto the disk, then reads it back and compares it. It only takes ISOs with a boot sector for USB, like most Linux ISOs. Windows ISOs usually need a special tool.
 - All of them refuse devices that are mounted or otherwise in use, and they refuse to run without a terminal to ask on unless you pass `-y`.

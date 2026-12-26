@@ -1,5 +1,7 @@
 #include "bytes.h"
-#include <immintrin.h>
+#if defined(__AVX2__)
+    #include <immintrin.h>
+#endif
 
 uint64_t readle_u64(const uint8_t *bytes, size_t count) {
     uint64_t value = 0;
@@ -8,7 +10,7 @@ uint64_t readle_u64(const uint8_t *bytes, size_t count) {
 }
 
 bool is_zero(const uint8_t *buffer, size_t len) {
-    #if defined(__x86_64__)
+    #if defined(__AVX2__)
 
     size_t len_aligned = len / 32 * 32;
     size_t remaining = len % 32;
@@ -24,6 +26,7 @@ bool is_zero(const uint8_t *buffer, size_t len) {
     }
 
     return true;
+    
     #else
 
     uint8_t buffer_slice[8];
@@ -59,24 +62,24 @@ _Liz_end_true:
     #endif
 }
 
-bool is_zero_x4(const uint8_t *buffer, size_t len) {
-    #if defined(__x86_64__)
+// bool is_zero_x4(const uint8_t *buffer, size_t len) {
+//     #if defined(__x86_64__) && defined(__AVX2__)
 
-    size_t len_aligned = len / 128 * 128;
+//     size_t len_aligned = len / 128 * 128;
 
-    for (uint64_t i = 0; i < len_aligned; i += 128) {
-        __m256i a = _mm256_loadu_si256((const __m256i*)(buffer + i));
-        __m256i b = _mm256_loadu_si256((const __m256i*)(buffer + i + 32));
-        __m256i c = _mm256_loadu_si256((const __m256i*)(buffer + i + 64));
-        __m256i d = _mm256_loadu_si256((const __m256i*)(buffer + i + 96));
-        __m256i all = _mm256_or_si256(_mm256_or_si256(a, b), _mm256_or_si256(c, d));
+//     for (uint64_t i = 0; i < len_aligned; i += 128) {
+//         __m256i a = _mm256_loadu_si256((const __m256i*)(buffer + i));
+//         __m256i b = _mm256_loadu_si256((const __m256i*)(buffer + i + 32));
+//         __m256i c = _mm256_loadu_si256((const __m256i*)(buffer + i + 64));
+//         __m256i d = _mm256_loadu_si256((const __m256i*)(buffer + i + 96));
+//         __m256i all = _mm256_or_si256(_mm256_or_si256(a, b), _mm256_or_si256(c, d));
 
-        if (_mm256_testz_si256(all, all) != 1) return false;
-    }
+//         if (_mm256_testz_si256(all, all) != 1) return false;
+//     }
 
-    return is_zero(buffer + len_aligned, len - len_aligned);
-    #else
+//     return is_zero(buffer + len_aligned, len - len_aligned);
+//     #else
 
-    return is_zero(buffer, len);
-    #endif
-}
+//     return is_zero(buffer, len);
+//     #endif
+// }

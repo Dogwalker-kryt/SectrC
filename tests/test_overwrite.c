@@ -1,19 +1,43 @@
 #include "test.h"
+#include <sys/types.h>
+#include <unistd.h>
+
+static int32_t read_errno;
+static int64_t bad_byte = -1;
+
+/* Reads the real file, but can fail or show a 1 at one position. */
+static ssize_t fake_pread(int32_t fd, void *buffer, size_t size, off_t position) {
+    if (read_errno) {
+        errno = read_errno;
+        return -1;
+    }
+    const ssize_t got = pread(fd, buffer, size, position);
+    if (bad_byte >= position && bad_byte < position + got) ((uint8_t *)buffer)[bad_byte - position] = 1;
+    return got;
+}
+
+#define pread fake_pread
 #include "../src/overwriter/overwriter.c"
+#undef pread
 #include <dirent.h>
 
 #define DISK_SIZE (3 * TEST_MIB + 4097)
 
 static char disk[PATH_MAX], part[PATH_MAX], disk_copy[PATH_MAX];
 static int32_t secure_discard_errno, discard_errno;
+static bool discard_leaves_data;
 
+/* A fake discard really clears the fake disk, unless discard_leaves_data is set. */
 static bool discard_hook(int32_t fd, unsigned long request, void *arg, int32_t *result) {
-    (void)fd;
-    (void)arg;
     if (request != BLKSECDISCARD && request != BLKDISCARD) return false;
     const int32_t error = request == BLKSECDISCARD ? secure_discard_errno : discard_errno;
     errno = error;
     *result = error ? -1 : 0;
+
+    const uint64_t *range = arg;
+    for (uint64_t i = 0; !error && !discard_leaves_data && i < range[1]; ++i) {
+        if (pwrite(fd, "", 1, (off_t)(range[0] + i)) != 1) exit(2);
+    }
     return true;
 }
 
@@ -57,6 +81,24 @@ static void test_zero_fill(void) {
     free(out);
     CHECK(file_is_zero(part), "the partition is zero");
     CHECK(disk_untouched(), "the disk around it is untouched");
+
+    const int64_t bad[] = {0, 1500000, DISK_SIZE - 1};
+    for (size_t i = 0; i < ARRAY_COUNT(bad); ++i) {
+        make_disk(DISK_SIZE);
+        globals.bypass_security_code = true;
+        bad_byte = bad[i];
+        CHECK(!overwrite(disk, &out) && err_is(ERRC_CorruptedData, "still data"), "a 1 at byte %lld after writing zeros", (long long)bad[i]);
+        CHECK(!strstr(out, "erased"), "a failed check doesn't say erased: '%s'", out);
+        free(out);
+    }
+    bad_byte = -1;
+
+    make_disk(DISK_SIZE);
+    globals.bypass_security_code = true;
+    read_errno = EIO;
+    CHECK(!overwrite(disk, &out) && err_is(ERRC_IOError, "Failed to read the disk"), "a read error is not the same as data");
+    free(out);
+    read_errno = 0;
 }
 
 static void test_refusals(void) {
@@ -150,6 +192,22 @@ static void test_discard(void) {
     discard_errno = EIO;
     CHECK(!overwrite(fake, &out) && err_is(ERRC_IOError, strerror(EIO)), "a failing discard is an error");
     free(out);
+
+    discard_leaves_data = true;
+    discard_errno = 0;
+    for (size_t i = 0; i < 2; ++i) {
+        fake_clear();
+        write_pattern(fake, DISK_SIZE, 6);
+        fake_add(fake, "", "nvme", "", "", "", DISK_SIZE);
+        fake_ioctl_hook = discard_hook;
+        globals.bypass_security_code = true;
+        secure_discard_errno = i == 0 ? 0 : EOPNOTSUPP;
+
+        const bool ok = overwrite(fake, &out);
+        CHECK(ok && file_is_zero(fake) && strstr(out, ", zero fill"), "a %s that left data behind is followed by zeros", i == 0 ? "secure discard" : "discard");
+        free(out);
+    }
+    discard_leaves_data = false;
     fake_clear();
 }
 

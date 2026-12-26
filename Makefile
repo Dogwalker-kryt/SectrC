@@ -15,6 +15,14 @@ TARGET_SECTRC := sectrc
 CFLAGS := -Wall -Wextra -O3 -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -pthread
 LDFLAGS := -flto -s -O3 -lcrypto -ludev -lblkid -pthread -latomic
 
+# make NATIVE=1 builds for exactly this CPU (AVX2 etc.). The result may crash on
+# other CPUs, so releases and the .deb are built without it.
+NATIVE ?= 0
+ifeq ($(NATIVE),1)
+CFLAGS += -march=native
+endif
+NATIVE_STAMP := $(BUILD_DIR)/.native
+
 # Debug flags
 DEBUG_CFLAGS := -Wall -Wextra -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200112L -g -O0 -fno-omit-frame-pointer -pthread
 DEBUG_LDFLAGS := -lcrypto -ludev -lblkid -pthread
@@ -55,6 +63,13 @@ $(VERSION_STAMP): FORCE
 $(BUILD_DIR)/main.o $(DEBUG_BUILD_DIR)/main.o: $(VERSION_STAMP)
 $(BUILD_DIR)/main.o: CFLAGS += -DSECTRC_VERSION='"$(VERSION)"'
 $(DEBUG_BUILD_DIR)/main.o: DEBUG_CFLAGS += -DSECTRC_VERSION='"$(VERSION)"'
+
+# Rebuild everything when NATIVE changes, so the two kinds of objects never mix.
+$(NATIVE_STAMP): FORCE
+	@mkdir -p $(@D)
+	@echo '$(NATIVE)' | cmp -s - $@ || echo '$(NATIVE)' > $@
+
+$(OBJS): $(NATIVE_STAMP)
 
 version:
 	@echo $(VERSION)
