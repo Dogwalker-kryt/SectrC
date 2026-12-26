@@ -1,6 +1,7 @@
 #include "ptreader.h"
 #include "pt_ui.h"
 #include "../Debug/sectr_err.h"
+#include "../bytes/bytes.h"
 #include "../disk/disk.h"
 #include "../security/permission.h"
 #include <errno.h>

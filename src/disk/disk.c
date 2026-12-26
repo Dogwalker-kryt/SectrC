@@ -331,9 +331,3 @@ uint64_t read_sysfs_u64(const char *restrict path) {
     fclose(sys_file);
     return value;
 }
-
-uint64_t readle_u64(const uint8_t *bytes, size_t count) {
-    uint64_t value = 0;
-    for (size_t i = count; i > 0; --i) value = value << 8 | bytes[i - 1];
-    return value;
-}

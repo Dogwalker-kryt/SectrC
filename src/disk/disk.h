@@ -106,7 +106,3 @@ char *construct_disk_path(char *disk_name);
  */
 uint64_t read_sysfs_u64(const char *path);
 
-/**
- * @brief Reads @p count bytes (up to 8) as one number, smallest byte first (little endian).
- */
-uint64_t readle_u64(const uint8_t *bytes, size_t count);

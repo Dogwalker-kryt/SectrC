@@ -1,6 +1,7 @@
 #include "health.h"
 #include "health_ui.h"
 #include "../defs.h"
+#include "../bytes/bytes.h"
 #include "../disk/disk.h"
 #include "../Debug/sectr_err.h"
 #include "../security/permission.h"
