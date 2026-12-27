@@ -335,11 +335,6 @@ out:
 
 
 bool disk_overwrite(const char *disk_name) {
-    if (!is_root()) {
-        ERR(ERRC_PermissionDenied, NULL, "This function requires root privileges. Please run with 'sudo'");
-        return false;
-    }
-
     char wanted[DEVICE_NAME_SIZE];
     if (!device_basename(disk_name, wanted, sizeof(wanted))) {
         ERR(ERRC_InvalidInput, NULL, "'%s' is not a valid disk name", disk_name);

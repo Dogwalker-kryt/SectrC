@@ -22,6 +22,12 @@
 #define SECTRC_VERSION "development"
 #endif
 
+bool has_root_perm(void) {
+    if (is_root()) return true;
+    ERR(ERRC_PermissionDenied, NULL, "This function requires root privileges. Please run with 'sudo'");
+    return false;
+}
+
 typedef struct help_context_t {
     const args_t *options;
     size_t option_count;
@@ -161,11 +167,16 @@ static bool fingerprint(const char *value, void *context) {
 
 static bool overwrite(const char *value, void *context) {
     (void)context;
+
+    if (!has_root_perm()) return false;
+    
     return disk_overwrite(value);
 }
 
 static bool clone_drive(const char *value, void *context) {
     (void)context;
+
+    if (!has_root_perm()) return false;
 
     const char *colon = strchr(value, ':');
     if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
@@ -185,11 +196,16 @@ static bool io_info(const char *value, void *context) {
 
 static bool health_info(const char *value, void *context) {
     (void)context;
+    
+    if (!has_root_perm()) return false;
+    
     return disk_health(value);
 }
 
 static bool mount(const char *value, void *context) {
     (void)context;
+
+    if (!has_root_perm()) return false;
 
     const char *colon = strchr(value, ':');
     if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
@@ -204,11 +220,16 @@ static bool mount(const char *value, void *context) {
 
 static bool unmount(const char *value, void *context) {
     (void)context;
+
+    if (!has_root_perm()) return false;
+    
     return disk_unmount(value);
 }
 
 static bool iso_to_disk(const char *value, void *context) {
     (void)context;
+
+    if (!has_root_perm()) return false;
 
     const char *colon = strchr(value, ':');
     if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
@@ -223,6 +244,8 @@ static bool iso_to_disk(const char *value, void *context) {
 
 static bool pt_read(const char *value, void *context) {
     (void)context;
+
+    if (!has_root_perm()) return false;
 
     return partition_table_info(value);
 }

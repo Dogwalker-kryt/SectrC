@@ -277,11 +277,6 @@ static bool read_ata_smart(fd_t fd, const char *path, ata_smart_t *smart) {
 
 
 bool disk_health(const char *disk_name) {
-    if (!is_root()) {
-        ERR(ERRC_PermissionDenied, NULL, "Reading SMART data requires root privileges. Please run with 'sudo'");
-        return false;
-    }
-
     fd_t fd = -1;
 
     Vec vec;

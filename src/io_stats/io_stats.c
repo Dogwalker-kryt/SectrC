@@ -12,7 +12,6 @@
 
 typedef enum { UNIT_COUNT, UNIT_SECTORS, UNIT_MS } stat_unit;
 
-/* Unit of each field, taken from the table */
 static const stat_unit field_units[NUM_STAT_FIELDS] = {
     [completed_reads]           = UNIT_COUNT,
     [reads_merged]              = UNIT_COUNT,

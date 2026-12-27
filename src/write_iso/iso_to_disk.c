@@ -12,8 +12,6 @@
 
 
 fd_t open_iso(const char *path) {
-    if (unlikely(!path)) return -1;
-
     fd_t iso = (fd_t)open_drive(path, DISK_READONLY);
     if (iso == -1) return -1;
 
@@ -55,8 +53,6 @@ static bool get_file_size(int fd, uint64_t *out) {
  * @return uint64_t 
  */
 static uint64_t flash_iso(fd_t iso, fd_t disk, uint64_t size) {
-    if (unlikely(iso < 0 || disk < 0 || size == 0)) return 0;
-
     uint8_t *buffer = (uint8_t*)calloc(ISO_BUFFER_SIZE, sizeof(uint8_t)); if (unlikely(!buffer)) return 0;
     uint64_t copyed = 0;
     uint64_t result = 0;
@@ -154,15 +150,7 @@ static bool disk_is_mounted(const char *disk_str) {
 
 
 bool iso_flasher(const char *iso_path, const char *disk_name) {
-    if (unlikely(!iso_path || !disk_name)) {
-        ERR(ERRC_DataUnavailable, NULL, "Missing iso path or disk");
-        return false;
-    }
-
-    if (!is_root()) {
-        ERR(ERRC_PermissionDenied, NULL, "This function requires root privileges. Please run with 'sudo'");
-        return false;
-    }
+    bool res = false;
 
     char disk_str[PATH_MAX];
     snprintf(disk_str, sizeof(disk_str), "%s%s", strchr(disk_name, '/') ? "" : "/dev/", disk_name);
@@ -178,18 +166,18 @@ bool iso_flasher(const char *iso_path, const char *disk_name) {
     fd_t disk = open_drive(disk_str, DISK_WRITE);
     if (unlikely(disk == -1)) {
         ERR(ERRC_IOError, NULL, "Failed to open %s", disk_str);
-        return false;        
+        close(iso); return false;
     }
 
     uint64_t iso_size;
     uint64_t disk_size;
     if (get_disk_size(disk, &disk_size) == -1 || !get_file_size(iso, &iso_size)) {
         ERR(ERRC_ProcessFailure, NULL, "Failed to get sizes of iso and or disk");
-        return false;
+        goto _Lout;
     }    
     if (!iso_fits(iso_size, disk_size)) {
         ERR(ERRC_OutOfRange, NULL, "iso does not fit onto %s", disk_str);
-        return false;
+        goto _Lout;
     }
 
     iso_print_plan(iso_path, disk_str, iso_size, disk_size);
@@ -197,16 +185,13 @@ bool iso_flasher(const char *iso_path, const char *disk_name) {
     if (!globals.bypass_security_code) {
         if (!isatty(STDIN_FILENO)) {
             ERR(ERRC_NoInput, NULL, "Cannot ask for confirmation; stdin is not a terminal, refusing to overwrite %s", disk_str);
-            close(iso);
-            close(disk);
-            return false;
+            goto _Lout;
         }
 
         if (!iso_confirm_write(iso_path, disk_str, disk_size)) {
             iso_print_cancelled();
-            close(iso);
-            close(disk);
-            return true;
+            res = true;
+            goto _Lout;
         }
     }
 
@@ -215,12 +200,12 @@ bool iso_flasher(const char *iso_path, const char *disk_name) {
     const double seconds = iso_progress_stop(bytes_flashed == iso_size);
     if (bytes_flashed != iso_size) {
         ERR(ERRC_IOError, NULL, "Failed to write iso to disk");
-        return false;
+        goto _Lout;
     }
 
-    if (ioctl(disk, BLKFLSBUF) != 0) {
+    if (unlikely(ioctl(disk, BLKFLSBUF) != 0)) {
         ERR(ERRC_IOError, NULL, "Failed to clear the disk cache");
-        return false;
+        goto _Lout;
     }
 
     uint64_t bad_at = 0;
@@ -229,9 +214,15 @@ bool iso_flasher(const char *iso_path, const char *disk_name) {
     iso_progress_stop(verified);
     if (!verified) {
         ERR(ERRC_CorruptedData, NULL, "Verification failed at %llu", (unsigned long long)bad_at);
-        return false;
+        goto _Lout;
     }
 
     iso_print_done(iso_path, disk_str, iso_size, seconds);
-    return true;
+    res = true;
+    goto _Lout;
+
+_Lout:
+    close(iso);
+    close(disk);
+return res;
 } 

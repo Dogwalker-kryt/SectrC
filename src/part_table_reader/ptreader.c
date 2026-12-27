@@ -73,16 +73,6 @@ gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
 
 
 bool partition_table_info(const char *disk) {
-    if (unlikely(!disk)) {
-        ERR(ERRC_InvalidInput, NULL, "Empty disk name");
-        return false;
-    }
-
-    if (!is_root()) {
-        ERR(ERRC_PermissionDenied, NULL, "This function requires root privileges. Please run with 'sudo'");
-        return false;
-    }
-
     const fd_t disk_fd = (fd_t)open(disk, O_RDONLY | O_CLOEXEC);
     if (disk_fd < 0) {
         ERR(ERRC_IOError, NULL, "Failed to open drive; %s", disk);

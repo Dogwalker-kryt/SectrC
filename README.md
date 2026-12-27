@@ -350,9 +350,11 @@ scripts/next-version.sh
 
 ## Contributing
 
-- Follow [CODE_RULES.md](CODE_RULES.md).
-- Use [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `refactor:`, `docs:`, …) so the version bumps correctly.
-- Make sure `make` builds without errors and `make test` passes before you push. CI checks both on every push and pull request.
+Bug reports, ideas and code are welcome.
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to report a bug or send code
+- [CODE_RULES.md](CODE_RULES.md): how the code should look
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how we treat each other
 
 ## Relationship to Sectr-ctl
 

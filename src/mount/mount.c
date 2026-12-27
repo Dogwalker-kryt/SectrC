@@ -139,11 +139,6 @@ static bool do_mount(const drive_mt *drive, const char *mountpoint, bool *read_o
 }
 
 bool disk_mount(const char *disk_name, const char *mountpoint) {
-    if (!is_root()) {
-        ERR(ERRC_PermissionDenied, NULL, "This function requires root privileges. Please run with 'sudo'");
-        return false;
-    }
-
     bool created = false;
 
     Vec vec;
@@ -194,11 +189,6 @@ _exit_failure:
 }
 
 bool disk_unmount(const char *path) {
-    if (!is_root()) {
-        ERR(ERRC_PermissionDenied, NULL, "This function requires root privileges. Please run with 'sudo'");
-        return false;
-    }
-
     errno = 0;
 
     if (umount(path) != 0) {        

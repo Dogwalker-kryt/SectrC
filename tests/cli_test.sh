@@ -51,8 +51,6 @@ expect 1 "cannot be empty" --list=
 expect 1 "does not take a value" --version=1
 expect 1 "Missing value for option: '-fp'" -fp
 expect 1 "non-negative line count" -vl abc
-expect 1 "Expected <source>:<target>" -cp sda
-expect 1 "Expected <source>:<target>" -mnt :x
 expect 1 "No disk or partition matched '$NAME'" -l "$NAME"
 expect 1 "No disk or partition named '$NAME'" -i "$NAME"
 expect 1 "$NAME" -fp "$NAME"
@@ -84,9 +82,22 @@ if [[ $EUID -eq 0 ]]; then
 
     printf 'no_log=true\n' > "$CONFIG"
     expect 1 "logging is turned off" -vl
+
+    expect 1 "Expected <source>:<target>" -cp sda
+    expect 1 "Expected <source>:<target>" -mnt :x
+    expect 1 "Expected <iso>:<target>" -iso x.iso
 else
     expect 1 "requires root" -vl
     expect 1 "requires root" -cl
+
+    expect 1 "requires root" -ow "$NAME"
+    expect 1 "requires root" -ow "$NAME" -qk -y
+    expect 1 "requires root" -cp "$NAME:$NAME-2"
+    expect 1 "requires root" -iso "$NAME.iso:$NAME"
+    expect 1 "requires root" -mnt "$NAME:$WORK/mnt"
+    expect 1 "requires root" -umnt "$WORK/not-mounted"
+    expect 1 "requires root" -hl "$NAME"
+    expect 1 "requires root" -pt "/dev/$NAME"
 fi
 
 env -u HOME "$BIN" -v > /dev/null 2>&1 && passed=$((passed + 1)) || { failed=$((failed + 1)); echo "    FAIL  runs without HOME"; }

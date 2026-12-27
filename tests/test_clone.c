@@ -214,9 +214,6 @@ static void test_disk_clone(void) {
     free(out);
     fake_disk_info_fails = false;
 
-    fake_root = false;
-    CHECK(!clone(dest_disk, src_disk, &out) && err_is(ERRC_PermissionDenied, "root"), "needs root");
-    free(out);
     CHECK(dest_untouched(), "nothing written by any refused clone");
     fake_clear();
 }

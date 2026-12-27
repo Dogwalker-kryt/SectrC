@@ -255,11 +255,6 @@ static void test_disk_health(void) {
     out = run_health("sectrc-test-nonexistent", &ok);
     CHECK(!ok && err_is(ERRC_DeviceNotFound, "sectrc-test-nonexistent"), "unknown name");
     free(out);
-
-    fake_root = false;
-    out = run_health(nvme, &ok);
-    CHECK(!ok && err_is(ERRC_PermissionDenied, "root"), "needs root");
-    free(out);
     fake_clear();
 }
 

@@ -25,10 +25,10 @@ static bool create_metadata_string_of_disk(char *dest, size_t dest_size, const d
 }
 
 bool fingerprint_disk(const char *disk_name, char hash_hex[FINGERPRINT_SHA256_HEX_SIZE + 1]) {
-    if (!disk_name || disk_name[0] == '\0' || !hash_hex) {
-        ERR(ERRC_InvalidInput, NULL, "Invalid disk fingerprint arguments, A disk name and hash output buffer are required");
-        return false;
-    }
+    // if (!disk_name || disk_name[0] == '\0' || !hash_hex) {
+    //     ERR(ERRC_InvalidInput, NULL, "Invalid disk fingerprint arguments, A disk name and hash output buffer are required");
+    //     return false;
+    // }
 
     hash_hex[0] = '\0';
 

@@ -322,10 +322,6 @@ static void test_refusals(void) {
     CHECK(!overwrite("", &out) && err_is(ERRC_InvalidInput, "not a valid disk name"), "empty name");
     free(out);
 
-    make_disk(DISK_SIZE);
-    fake_root = false;
-    CHECK(!overwrite(disk, &out) && err_is(ERRC_PermissionDenied, "root"), "needs root");
-    free(out);
     CHECK(disk_untouched(), "nothing written by any refused overwrite");
     fake_clear();
 }

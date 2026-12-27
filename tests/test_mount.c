@@ -147,9 +147,6 @@ static void test_disk_mount(void) {
     CHECK(!run_mount("/home/me/sdx1", mountpoint, &out) && err_is(ERRC_DeviceNotFound, "/home/me/sdx1"), "a file named like the partition");
     free(out);
 
-    fake_root = false;
-    CHECK(!run_mount("sdx1", mountpoint, &out) && err_is(ERRC_PermissionDenied, "root"), "needs root");
-    free(out);
     CHECK(stat(mountpoint, &st) != 0, "no folder is created when it is refused");
     fake_clear();
 }
@@ -160,10 +157,6 @@ static void test_disk_unmount(void) {
 
     fake_umount_errno = EBUSY;
     CHECK(!disk_unmount("/mnt/usb") && err_is(ERRC_ProcessFailure, strerror(EBUSY)), "busy mount point");
-
-    fake_clear();
-    fake_root = false;
-    CHECK(!disk_unmount("/mnt/usb") && err_is(ERRC_PermissionDenied, "root"), "needs root");
     fake_clear();
 }
 
