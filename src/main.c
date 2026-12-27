@@ -40,7 +40,7 @@ static void print_examples(void) {
     ui_section("EXAMPLES");
     print_example("--list", "all disks and partitions");
     print_example("-l nvme0n1", "details for one disk and its partitions");
-    print_example("-pt sdb", "partition table of a disk (needs sudo)");
+    print_example("-pt /dev/sdb", "partition table of a disk (needs sudo)");
     print_example("-i nvme0n1", "I/O stats of a disk since boot");
     print_example("-hl nvme0n1", "SMART health of a disk (needs sudo)");
     print_example("-fp /dev/sda", "fingerprint a drive");

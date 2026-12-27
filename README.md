@@ -28,7 +28,8 @@ It is a lightweight rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sec
 | I/O statistics of a disk or partition since boot | `sectrc --info sda` | ✅ |
 | SMART health of SATA and NVMe disks, with a verdict | `sudo sectrc --health nvme0n1` | ✅ |
 | Mount and unmount a partition | `sudo sectrc --mount sdb1:/mnt/usb`, `sudo sectrc --umount /mnt/usb` | ✅ |
-| Erase a disk or partition (secure discard, discard or zero fill) | `sudo sectrc --overwrite sdb` | ✅ |
+| Erase a disk or partition (secure discard, discard or zero fill) and check that it is really zero | `sudo sectrc --overwrite sdb` | ✅ |
+| Quick erase: only the partition table and the filesystems | `sudo sectrc --overwrite sdb --quick` | ✅ |
 | Clone a disk or partition onto another one | `sudo sectrc --clone sdb:sdc` | ✅ |
 | Write an ISO to a USB stick, then verify it | `sudo sectrc --flash-iso linux.iso:sdb` | ✅ |
 | Read the partition table (MBR and GPT) straight from the disk | `sudo sectrc --part-table /dev/sda` | ✅ |
@@ -161,7 +162,7 @@ sectrc [options]
   --no-log           -nl                 Disable logging
   --stand-alone      -sa                 Disable config loading and logging (must be the first argument)
   --no-config        -ncfg               Disable config loading (must be the first argument)
-  --bypass-security  -y                  Skip the "are you sure" questions
+  --no-confirm       -y                  Skip the "are you sure" questions
   --quick            -qk                 With --overwrite: only clear the partition table and the filesystems
   --examples         -e                  Show the help with examples (-h -e)
   --view-logs        -vl    [lines]      Show the log, all lines or the last N (root)
@@ -188,7 +189,7 @@ sectrc [options]
 > ```
 
 Options with a value accept both `--opt value` and `--opt=value`.
-Options are handled from left to right, so `-y` has to come **before** the operation: `sudo ./sectrc -y -ow sdb`.
+Options are handled from left to right, so `-y` has to come **before** the operation: `sudo ./sectrc -y -ow sdb`. Only `--quick` and `--examples` work in any place.
 You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both work). Only `--part-table` needs the full path for now.
 
 ### Examples
@@ -214,6 +215,9 @@ sudo ./sectrc --umount /mnt/usb
 sudo ./sectrc --overwrite sdb
 sudo ./sectrc --clone sdb:sdc
 
+# Only make sdb look empty, takes about a second (old files can still be recovered)
+sudo ./sectrc --overwrite sdb --quick
+
 # Write an ISO to a USB stick (asks first)
 sudo ./sectrc --flash-iso linux.iso:sdb
 
@@ -237,10 +241,10 @@ sudo ./sectrc -vl 20
 
 ### Listing
 
-`sectrc --list` shows every disk as a tree, with a usage bar (green, yellow, red) for each mounted partition (made-up values):
+`sectrc --list` shows every disk as a tree, with a usage bar for each mounted partition. The bar turns yellow at 80% and red at 90% (made-up values):
 
 ```text
-  ● sda  Samsung_SSD_870  931 GiB
+  sda · Samsung_SSD_870 · 931 GiB
     SATA · ATA · serial S6PXNM0T123456
        NAME         FS          SIZE  MOUNT          USAGE
     ├─ sda1         vfat     512 MiB  /boot/efi      ░░░░░░░░░░░░   2%
@@ -253,7 +257,7 @@ sudo ./sectrc -vl 20
 `sectrc --list sda2` shows a detail card:
 
 ```text
-  ● /dev/sda2  partition of sda
+  /dev/sda2 · partition of sda
     ──────────────────────────────────────────────────
     Size         914 GiB  (981394882560 bytes)
     Filesystem   ext4
@@ -265,7 +269,7 @@ sudo ./sectrc -vl 20
     ...
 ```
 
-Colors are turned off automatically when the output is piped or redirected, or when `NO_COLOR` is set.
+Colors are turned off automatically when the output is piped or redirected, or when `NO_COLOR` is set. Bold text stays.
 
 > Some fields, such as filesystem probing on unmounted devices, may need `sudo`.
 
@@ -274,7 +278,7 @@ Colors are turned off automatically when the output is piped or redirected, or w
 `sectrc --part-table` reads the MBR or GPT from the disk itself instead of asking the kernel. It only reads and never writes (made-up values):
 
 ```text
-  ● /dev/sda  GPT · 2 partitions
+  /dev/sda · GPT · 2 partitions
        TYPE               NAME                    START        END       SIZE
     ├─ EFI                EFI                  1.00 MiB    513 MiB    512 MiB
     └─ Linux              root                  513 MiB    931 GiB    930 GiB
@@ -320,6 +324,7 @@ src/
 ├── main.c            # entry point and CLI option table
 ├── arg_parser/       # small table-driven argument parser
 ├── config/           # config file
+├── bytes/            # little endian reader and the zero check (AVX2 or scalar)
 ├── disk/             # finding, opening and matching disks, shared by all operations
 ├── list_drives/      # --list
 ├── fingerprint/      # --fingerprint (OpenSSL SHA-256)
@@ -335,8 +340,7 @@ src/
 ├── Debug/            # error codes, ERR()/PERR() and the log
 ├── vector/           # generic growable array
 ├── path/             # path_t (path + open file)
-├── spinner/          # threaded "Running..." spinner
-└── cmd_exec/         # running external commands
+└── spinner/          # threaded "Running..." spinner
 tests/                # make test: one program per module, fake drives, cli_test.sh
 docs/images/          # README pictures
 scripts/screenshots/  # generates the README pictures
@@ -355,10 +359,6 @@ scripts/next-version.sh
 SectrC is an independent rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sectr-ctl) by the same author. It shares the goal of safer Linux disk workflows (validation, confirmations, dry runs, logging), but it was written from scratch and is **not** a fork or a drop-in replacement. Options and behavior may differ.
 
 The two projects have different licenses: Sectr-ctl uses **GPL-3.0**, and SectrC uses **Apache-2.0**.
-
-## AI use
-
-Parts of SectrC were written with AI (Claude): much of the UI, most of the tests and little of the logic of some features (only for clone and SMART). The design, the base and the rest of the code are my own work.
 
 ## License
 
