@@ -234,7 +234,7 @@ static const args_t arg_arr[] = {
     {"--no-log", "-nl", "Disables logging", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_nolog_true, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--stand-alone", "-sa", "Disables config loading and logging", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_standalone_true, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--no-config", "-ncfg", "Disables config loading", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_no_config_true, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--bypass-security", "-y", "Bypass 'are you sure' questions", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_bypass_security_code_true, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--no-confirm", "-y", "Bypass 'are you sure' questions", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_bypass_security_code_true, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--examples", "-e", "Show the help with examples (-h -e)", NO_VALUE_NAME, ARG_REQ_NO_VALUE, NULL, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--quick", "-qk", "Only clear partition table and filesystems (-ow sdb -qk)", NO_VALUE_NAME, ARG_REQ_NO_VALUE, NULL, NO_CONTEXT, DONT_EXIT_AFTER},
     {"--view-logs", "-vl", "View log messages (default: all)", "lines", ARG_REQ_OPTIONAL_VALUE, abstract_view_logs, NO_CONTEXT, EXIT_AFTER},
