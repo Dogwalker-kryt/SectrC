@@ -12,11 +12,15 @@
 
 
 fd_t open_iso(const char *path) {
-    fd_t iso = (fd_t)open_drive(path, DISK_READONLY);
-    if (iso == -1) return -1;
+    fd_t iso = (fd_t)open_disk(path, DISK_READONLY);
+    if (iso == -1) {
+        ERR(ERRC_IOError, NULL, "failed to open iso");
+        return -1;
+    }
 
     struct stat st;
     if (fstat(iso, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+        ERR(ERRC_DataUnavailable, NULL, "failed to get iso size");
         close(iso);
         return -1;
     }    
@@ -24,11 +28,13 @@ fd_t open_iso(const char *path) {
     uint8_t signature[2];
     ssize_t n = pread(iso, &signature, sizeof(signature), 510);
     if (n != sizeof(signature)) {
+        ERR(ERRC_IOError, NULL, "failed to read iso header");
         close(iso);
         return -1;
     }
 
     if (signature[0] != 0x55 || signature[1] != 0xAA) {
+        ERR(ERRC_CorruptedData, NULL, "inavlid iso signature");
         close(iso);
         return -1;
     }
@@ -158,15 +164,12 @@ bool iso_flasher(const char *iso_path, const char *disk_name) {
     if (disk_is_mounted(disk_str)) return false;
 
     fd_t iso = open_iso(iso_path);
-    if (unlikely(iso == -1)) {
-        ERR(ERRC_IOError, NULL, "Failed to open %s", iso_path);
-        return false;
-    }
+    if (unlikely(iso == -1)) return false;
 
-    fd_t disk = open_drive(disk_str, DISK_WRITE);
+    fd_t disk = open_disk(disk_str, DISK_WRITE);
     if (unlikely(disk == -1)) {
-        ERR(ERRC_IOError, NULL, "Failed to open %s", disk_str);
-        close(iso); return false;
+        close(iso);
+        return false;
     }
 
     uint64_t iso_size;

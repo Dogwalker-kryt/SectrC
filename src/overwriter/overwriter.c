@@ -370,7 +370,7 @@ bool disk_overwrite(const char *disk_name) {
         return false;
     }
 
-    const int32_t fd = open_drive(device_path, DISK_WRITE);
+    const int32_t fd = open_disk(device_path, DISK_WRITE);
     if (fd < 0) {
         vec_free(&vec);
         ERR(ERRC_IOError, NULL, "Failed to open %s, for overwriting", disk_name);

@@ -17,6 +17,7 @@
 #include "write_iso/iso_to_disk.h"
 #include "part_table_reader/ptreader.h"
 #include "security/permission.h"
+#include "speed/disk_speed.h"
 
 #ifndef SECTRC_VERSION
 #define SECTRC_VERSION "development"
@@ -250,6 +251,14 @@ static bool pt_read(const char *value, void *context) {
     return partition_table_info(value);
 }
 
+static bool speed(const char *value, void *context) {
+    (void)context;
+
+    if (!has_root_perm()) return false;
+
+    return disk_speed(value);
+}
+
 static const args_t arg_arr[] = {
     {"--help", "-h", "Show this help message", NO_VALUE_NAME, ARG_REQ_NO_VALUE, handle_help, &help_context, EXIT_AFTER},
     {"--version", "-v", "Show the current version", NO_VALUE_NAME, ARG_REQ_NO_VALUE, print_version, NO_CONTEXT, EXIT_AFTER},
@@ -271,7 +280,8 @@ static const args_t arg_arr[] = {
     {"--mount", "-mnt", "Mount a disk", "disk:dest", ARG_REQ_REQUIRED_VALUE, mount, NO_CONTEXT, EXIT_AFTER},
     {"--umount", "-umnt", "Unmount a path", "path", ARG_REQ_REQUIRED_VALUE, unmount, NO_CONTEXT, EXIT_AFTER},
     {"--flash-iso", "-iso", "Write an iso disk/usb", "iso:disk", ARG_REQ_REQUIRED_VALUE, iso_to_disk, NO_CONTEXT, EXIT_AFTER},
-    {"--part-table", "-pt", "View info about the Partition table", "disk-name", ARG_REQ_REQUIRED_VALUE, pt_read, NO_CONTEXT, EXIT_AFTER}
+    {"--part-table", "-pt", "View info about the Partition table", "disk-name", ARG_REQ_REQUIRED_VALUE, pt_read, NO_CONTEXT, EXIT_AFTER},
+    {"--speed", "-s", "Measure the read and write speed of a disk", "disk-name", ARG_REQ_REQUIRED_VALUE, speed, NO_CONTEXT, EXIT_AFTER},
 };
 
 int main(int argc, char **argv) {

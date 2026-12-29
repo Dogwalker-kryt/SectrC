@@ -98,6 +98,7 @@ else
     expect 1 "requires root" -umnt "$WORK/not-mounted"
     expect 1 "requires root" -hl "$NAME"
     expect 1 "requires root" -pt "/dev/$NAME"
+    expect 1 "requires root" -s "/dev/$NAME"
 fi
 
 env -u HOME "$BIN" -v > /dev/null 2>&1 && passed=$((passed + 1)) || { failed=$((failed + 1)); echo "    FAIL  runs without HOME"; }

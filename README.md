@@ -177,6 +177,7 @@ sectrc [options]
   --clone            -cp    <src:dest>   Copy a disk or partition onto another one (root)
   --flash-iso        -iso   <iso:disk>   Write an ISO to a disk and verify it (root)
   --part-table       -pt    <disk-name>  Show the partition table of a disk (root)
+  --speed            -s     <disk-name>  Measure the read and write speed of a disk (root)
 ```
 
 > [!IMPORTANT]
@@ -190,7 +191,7 @@ sectrc [options]
 
 Options with a value accept both `--opt value` and `--opt=value`.
 Options are handled from left to right, so `-y` has to come **before** the operation: `sudo ./sectrc -y -ow sdb`. Only `--quick` and `--examples` work in any place.
-You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both work). Only `--part-table` needs the full path for now.
+You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both work). Only `--part-table` and `--speed` need the full path for now.
 
 ### Examples
 

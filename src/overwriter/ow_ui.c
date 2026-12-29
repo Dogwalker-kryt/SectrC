@@ -1,36 +1,30 @@
 #include "ow_ui.h"
 #include "../defs.h"
 #include "../disk/disk.h"
+#include "../clone/cl_ui.h"
 #include "../ui/ui.h"
 #include "../security/prompt.h"
 #include <sys/param.h>
 #include <time.h>
 
-#define PROGRESS_BAR_WIDTH 30
 #define ERASE_COL_SIZE 9
 #define REDRAW_SECONDS 0.2
 
-static bool redraw_is_due(void) {
-    static struct timespec last;
+static double now_seconds(void) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
-
-    if ((double)(now.tv_sec - last.tv_sec) + (double)(now.tv_nsec - last.tv_nsec) / 1e9 < REDRAW_SECONDS) return false;
-    last = now;
-    return true;
+    return (double)now.tv_sec + (double)now.tv_nsec / 1e9;
 }
 
 void print_progress(uint64_t done, uint64_t total) {
-    if (done > 0 && done < total && !redraw_is_due()) return;
+    static double start, last;
+    const double now = now_seconds();
 
-    char done_str[16], total_str[16];
-    ui_format_size(done, done_str, sizeof(done_str));
-    ui_format_size(total, total_str, sizeof(total_str));
+    if (done == 0) start = now;
+    else if (done < total && now - last < REDRAW_SECONDS) return;
 
-    printf("\r  ");
-    ui_progress((double)done / (double)total, PROGRESS_BAR_WIDTH);
-    printf("  %s / %s   ", done_str, total_str);
-    fflush(stdout);
+    last = now;
+    cl_print_progress(done, total, now - start);
 }
 
 static void print_erase_header(const drive_mt *target, size_t children) {

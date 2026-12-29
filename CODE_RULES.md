@@ -24,6 +24,14 @@ These rules keep SectrC consistent, easy to review, and lightweight. Follow them
 - Apply the same rule to loops: check values that may change or are not already validated before use; avoid repeating checks when a prior validation guarantees safety.
 - Keep checks proportional to the risk. Validate external input, file operations, allocations, and other failure-prone boundaries; avoid unnecessary checks on trusted, fixed values.
 
+## Errors
+
+- A helper function that sets `ERR` says so in its Doxygen comment. One line is enough: `/** @note sets ERR */`. This also counts if it only calls another function that sets `ERR`.
+- The main function of a module, such as `disk_clone()` or `iso_flasher()`, does not need the note. It always sets `ERR` when it fails.
+- If a function has the note, the caller does not set `ERR` again. That would overwrite the more exact message.
+- A function sets `ERR` on every failure or on none. Otherwise the caller cannot know if there is a message.
+- Other functions only need a Doxygen comment if the name and the parameters do not explain them.
+
 ## General
 
 - Prefer straightforward, small implementations over unnecessary abstractions or defensive scaffolding.

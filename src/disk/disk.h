@@ -68,9 +68,9 @@ int32_t get_sector_size(fd_t fd, uint32_t *size);
  * @brief Opens a disk for reading or writing.
  * @param disk_name The name of the disk to open (e.g., "/dev/sda").
  * @param type_to_open The type of access to request (DISK_READONLY or DISK_WRITE).
- * @return A file descriptor for the opened disk, or -1 on error
+ * @return A file descriptor for the opened disk, or -1 on error (sets ERR) 
  */
-int32_t open_drive(const char *disk_name, uint8_t type_to_open);
+int32_t open_disk(const char *disk_name, uint8_t type_to_open);
 
 /* "/dev/nvme0n1", "/dev/nvme0n1/" and "nvme0n1" → "nvme0n1" in buf.
    Returns buf, or NULL (buf = "") if there is no name or it doesn't fit. */

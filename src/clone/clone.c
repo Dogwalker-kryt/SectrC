@@ -35,7 +35,7 @@ static fd_t *open_disks(const char *__src, const char *__dest) {
         return NULL;
     }
 
-    const fd_t src = open_drive(__src, DISK_READONLY);
+    const fd_t src = open_disk(__src, DISK_READONLY);
     if (src < 0) {
         free(disks_arr);
         return NULL;
@@ -43,7 +43,7 @@ static fd_t *open_disks(const char *__src, const char *__dest) {
 
     disks_arr[CLONE_SRC_IDX] = src;
 
-    const fd_t dest = open_drive(__dest, DISK_WRITE);
+    const fd_t dest = open_disk(__dest, DISK_WRITE);
     if (dest < 0) {
         close(src);
         free(disks_arr);

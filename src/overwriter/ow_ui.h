@@ -4,6 +4,7 @@
 #include "../ui/ui.h"
 #include "../disk/disk.h"
 
+/* Bar with speed and time left. done == 0 starts the clock, redraws at most 5x per second. */
 void print_progress(uint64_t done, uint64_t total);
 
 void print_erase_list(const Vec *vec, const drive_mt *target);

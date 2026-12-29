@@ -39,11 +39,11 @@ static void bug_no_config_leak(void) {
     if (!freed) free(config);
 }
 
-static void bug_open_drive_type(void) {
+static void bug_open_disk_type(void) {
     const char *path = test_path("drive");
     write_text(path, "x");
-    const fd_t fd = open_drive(path, 7);
-    BUG(4, fd == -1, "open_drive() with an unknown open type returns fd 0 (stdin) instead of -1 (disk.c)");
+    const fd_t fd = open_disk(path, 7);
+    BUG(4, fd == -1, "open_disk() with an unknown open type returns fd 0 (stdin) instead of -1 (disk.c)");
     if (fd > 0) close(fd);
     err_reset();
 }
@@ -86,7 +86,7 @@ int main(void) {
     bug_packed();
     bug_no_color();
     bug_no_config_leak();
-    bug_open_drive_type();
+    bug_open_disk_type();
     bug_overwrite_error();
     bug_log_flush();
     test_cleanup();
