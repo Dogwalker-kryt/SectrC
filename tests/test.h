@@ -85,12 +85,13 @@ static inline char *capture_end(capture_t *capture) {
 }
 
 /**
- * @brief Removes the bold and reset codes in place. They are printed even with --no-color, that is wanted.
+ * @brief Removes the bold, dim, gray and reset codes in place. They are printed even with --no-color, that is wanted.
  */
 static inline char *drop_bold(char *text) {
     char *to = text;
     for (const char *from = text; *from;) {
-        if (strncmp(from, "\033[1m", 4) == 0 || strncmp(from, "\033[0m", 4) == 0) from += 4;
+        if (strncmp(from, "\033[1m", 4) == 0 || strncmp(from, "\033[2m", 4) == 0 || strncmp(from, "\033[0m", 4) == 0) from += 4;
+        else if (strncmp(from, "\033[90m", 5) == 0) from += 5;
         else *to++ = *from++;
     }
     *to = '\0';

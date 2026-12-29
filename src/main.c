@@ -18,6 +18,7 @@
 #include "part_table_reader/ptreader.h"
 #include "security/permission.h"
 #include "speed/disk_speed.h"
+#include "hex/hex.h"
 
 #ifndef SECTRC_VERSION
 #define SECTRC_VERSION "development"
@@ -259,6 +260,11 @@ static bool speed(const char *value, void *context) {
     return disk_speed(value);
 }
 
+static bool hex(const char *value, void *context) {
+    (void)context;
+    return hex_dump(value);
+}
+
 static const args_t arg_arr[] = {
     {"--help", "-h", "Show this help message", NO_VALUE_NAME, ARG_REQ_NO_VALUE, handle_help, &help_context, EXIT_AFTER},
     {"--version", "-v", "Show the current version", NO_VALUE_NAME, ARG_REQ_NO_VALUE, print_version, NO_CONTEXT, EXIT_AFTER},
@@ -282,6 +288,7 @@ static const args_t arg_arr[] = {
     {"--flash-iso", "-iso", "Write an iso disk/usb", "iso:disk", ARG_REQ_REQUIRED_VALUE, iso_to_disk, NO_CONTEXT, EXIT_AFTER},
     {"--part-table", "-pt", "View info about the Partition table", "disk-name", ARG_REQ_REQUIRED_VALUE, pt_read, NO_CONTEXT, EXIT_AFTER},
     {"--speed", "-s", "Measure the read and write speed of a disk", "disk-name", ARG_REQ_REQUIRED_VALUE, speed, NO_CONTEXT, EXIT_AFTER},
+    {"--hex", "-hx", "Show the first 512 bytes of a disk in hex", "disk-name", ARG_REQ_REQUIRED_VALUE, hex, NO_CONTEXT, EXIT_AFTER},
 };
 
 int main(int argc, char **argv) {
