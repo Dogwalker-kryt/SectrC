@@ -243,7 +243,7 @@ static size_t find_partitions(fd_t fd, disk_range_t ranges[GPT_MAX_PARTS]) {
 
     size_t count = 0;
     if (check_gpt(pt_entry)) {
-        gpt_part_t gpt_parts[GPT_MAX_PARTS];
+        gpt_partition_t gpt_parts[GPT_MAX_PARTS];
         if (!read_gpt(fd, gpt_parts, &count)) {
             ui_note(YELLOW, "can't read the GPT, clearing only the start and end of the disk");
             return 0;

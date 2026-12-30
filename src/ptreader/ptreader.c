@@ -34,14 +34,14 @@ bool check_gpt(const uint8_t *entry) {
     return false;
 }
 
-bool check_gpt_crc32_integrity(const uint8_t *header, const uint8_t *list) {
+bool check_gpt_crc32_integrity(const uint8_t *header, const uint8_t *raw_list) {
     const uint32_t gpt_header_crc32 = (const uint32_t)readle_u64(header + 88, 4);
-    const uint32_t own_crc32_checksum = (const uint32_t)crc32(list, GPT_LIST_SIZE);
+    const uint32_t own_crc32_checksum = (const uint32_t)crc32(raw_list, GPT_LIST_SIZE);
     
     return (gpt_header_crc32 == own_crc32_checksum);
 }
 
-gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
+gpt_partition_t *read_gpt(fd_t fd, gpt_partition_t *parts, size_t *count) {
     uint8_t header[PT_SIZE];
     if (pread(fd, header, PT_SIZE, GPT_HEADER_SECTOR * PT_SECTOR_SIZE) != PT_SIZE) return NULL;
     if (memcmp(header, GPT_SIGNATURE, GPT_SIGNATURE_SIZE) != 0) return NULL;
@@ -51,33 +51,33 @@ gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
     const uint32_t entry_size = (uint32_t)readle_u64(header + GPT_OFF_ENTRY_SIZE, 4);
     if (entry_count != GPT_MAX_PARTS || entry_size != GPT_ENTRY_SIZE) return NULL;
 
-    uint8_t *list = (uint8_t*)calloc(GPT_LIST_SIZE, sizeof(uint8_t));
-    if (!list) return NULL;
+    uint8_t *raw_list = (uint8_t*)calloc(GPT_LIST_SIZE, sizeof(uint8_t));
+    if (!raw_list) return NULL;
 
-    if (pread(fd, list, GPT_LIST_SIZE, (off_t)(list_sector * PT_SECTOR_SIZE)) != GPT_LIST_SIZE) {
-        free(list);
+    if (pread(fd, raw_list, GPT_LIST_SIZE, (off_t)(list_sector * PT_SECTOR_SIZE)) != GPT_LIST_SIZE) {
+        free(raw_list);
         return NULL;
     }
 
-    if (!check_gpt_crc32_integrity(header, list)) {
-        free(list);
+    if (!check_gpt_crc32_integrity(header, raw_list)) {
+        free(raw_list);
         return NULL;
     }
 
     static const uint8_t empty[GPT_TYPE_SIZE] = {0};
     *count = 0;
     for (size_t i = 0; i < GPT_MAX_PARTS; ++i) {
-        const uint8_t *entry = list + i * GPT_ENTRY_SIZE;
+        const uint8_t *entry = raw_list + i * GPT_ENTRY_SIZE;
         if (memcmp(entry, empty, GPT_TYPE_SIZE) == 0) continue;
 
-        gpt_part_t *part = &parts[(*count)++];
+        gpt_partition_t *part = &parts[(*count)++];
         memcpy(part->type, entry, GPT_TYPE_SIZE);
         memcpy(part->name, entry + GPT_ENTRY_OFF_NAME, GPT_NAME_SIZE);
         part->first_sector = readle_u64(entry + GPT_ENTRY_OFF_FIRST_SECTOR, 8);
         part->sector_count = readle_u64(entry + GPT_ENTRY_OFF_LAST_SECTOR, 8) - part->first_sector + 1;
     }
 
-    free(list);
+    free(raw_list);
     return parts;
 }
 
@@ -105,7 +105,7 @@ bool partition_table_info(const char *disk) {
 
 
     pt_t mbr_parts[MBR_MAX_PARTS];
-    gpt_part_t gpt_parts[GPT_MAX_PARTS];
+    gpt_partition_t gpt_parts[GPT_MAX_PARTS];
     const void *parts = NULL;
     size_t count = 0;
 

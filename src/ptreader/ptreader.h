@@ -36,7 +36,7 @@ typedef struct {
     uint8_t name[GPT_NAME_SIZE];
     uint64_t first_sector;
     uint64_t sector_count;
-} gpt_part_t;
+} gpt_partition_t;
 
 
 pt_t *part_table(pt_t *partition_table, const uint8_t *entry);
@@ -45,7 +45,7 @@ uint8_t *read_pt(fd_t fd, uint8_t *dest);
 
 bool check_gpt(const uint8_t *entry);
 
-gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count);
+gpt_partition_t *read_gpt(fd_t fd, gpt_partition_t *parts, size_t *count);
 
 // bool check_gpt_crc32_integrity(const uint8_t *entry, const uint8_t *gpt_list);
 

@@ -31,6 +31,7 @@ It is a lightweight rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sec
 | Erase a disk or partition (secure discard, discard or zero fill) and check that it is really zero | `sudo sectrc --overwrite sdb` | ✅ |
 | Quick erase: only the partition table and the filesystems | `sudo sectrc --overwrite sdb --quick` | ✅ |
 | Clone a disk or partition onto another one | `sudo sectrc --clone sdb:sdc` | ✅ |
+| Clone a disk or partition to an image file | `sudo sectrc --clone sdb:backup.img` | ✅ |
 | Write an ISO to a USB stick, then verify it | `sudo sectrc --flash-iso linux.iso:sdb` | ✅ |
 | Read the partition table (MBR and GPT) straight from the disk | `sudo sectrc --part-table /dev/sda` | ✅ |
 | More operations from Sectr-ctl (formatting, encryption, …) | — | 🚧 planned |
@@ -174,7 +175,7 @@ sectrc [options]
   --mount            -mnt   <disk:dest>  Mount a partition at a folder (root)
   --umount           -umnt  <path>       Unmount a folder (root)
   --overwrite        -ow    <disk-name>  Erase all data on a disk or partition (root)
-  --clone            -cp    <src:dest>   Copy a disk or partition onto another one (root)
+  --clone            -cp    <src:dest>   Copy a disk or partition onto another one, or to a new .img file (root)
   --flash-iso        -iso   <iso:disk>   Write an ISO to a disk and verify it (root)
   --part-table       -pt    <disk-name>  Show the partition table of a disk (root)
   --speed            -s     <disk-name>  Measure the read and write speed of a disk (root)
@@ -216,6 +217,9 @@ sudo ./sectrc --umount /mnt/usb
 sudo ./sectrc --overwrite sdb
 sudo ./sectrc --clone sdb:sdc
 
+# Save sdb as an image file (asks first)
+sudo ./sectrc --clone sdb:backup.img
+
 # Only make sdb look empty, takes about a second (old files can still be recovered)
 sudo ./sectrc --overwrite sdb --quick
 
@@ -237,6 +241,7 @@ sudo ./sectrc -vl 20
 - `--overwrite` uses the first method the device supports: secure discard, discard, then writing zeros. After a discard it reads the whole disk back, and if something isn't zero, it goes on to the next method. Writing zeros checks every 64 MiB right after writing them. A plain **discard does not guarantee** that the old data is gone; it depends on the drive.
 - `--overwrite sdb --quick` only clears the first and last 1 MiB of the disk and of every partition on it. The disk looks empty afterwards and it takes about a second, but **the old files can still be recovered**. Use it to reuse a disk, not to give it away.
 - `--clone` needs a target that is at least as big as the source. Afterwards both have the same UUIDs.
+- `--clone sdb:backup.img` creates a new image file instead, if the target ends in `.img` or `.bin`. The file gets as big as the whole disk, so that much space has to be free. An existing file is never overwritten, and only root can read the new one. SectrC can't write an image back to a disk yet.
 - `--flash-iso` copies the ISO byte for byte onto the disk, then reads it back and compares it. It only takes ISOs with a boot sector for USB, like most Linux ISOs. Windows ISOs usually need a special tool.
 - All of them refuse devices that are mounted or otherwise in use, and they refuse to run without a terminal to ask on unless you pass `-y`.
 

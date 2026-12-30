@@ -124,7 +124,7 @@ static void print_mbr_table(const pt_t *parts, size_t count) {
     }
 }
 
-static void print_gpt_table(const gpt_part_t *parts, size_t count) {
+static void print_gpt_table(const gpt_partition_t *parts, size_t count) {
     ui_detail(GRAY, "   %-*s %-*s%*s%*s%*s", COL_GPT_TYPE, "TYPE", COL_GPT_NAME, "NAME", COL_NUM, "START", COL_NUM, "END", COL_NUM, "SIZE");
 
     for (size_t i = 0; i < count; ++i) {

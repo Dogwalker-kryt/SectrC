@@ -1,5 +1,7 @@
 #include "test.h"
 #include "../src/clone/clone.c"
+#include <signal.h>
+#include <sys/resource.h>
 
 #define SRC_SIZE (10 * TEST_MIB + 12345)
 #define DEST_SIZE (12 * TEST_MIB)
@@ -48,6 +50,14 @@ static void test_sizes(void) {
     CHECK(strcmp(copy_error(EIO), strerror(EIO)) == 0, "other errors use strerror");
 }
 
+static void test_validate_dest(void) {
+    static const char *files[] = {"backup.img", "backup.bin", "./backup.img", "../backup.img", "/home/me/backup.img", "/home/me/dev/backup.img", "/home/me.old/backup.img"};
+    static const char *disks[] = {"sdb", "sdb1", "/dev/sdb", "/dev/backup.img", "/dev/", "./sdb", "../sdb", "sdb.", "/home/me.old/sdb", "/home/me.img/sdb", "notes.txt", "backup.img.old", ""};
+
+    for (size_t i = 0; i < ARRAY_COUNT(files); ++i) CHECK(validate_dest(files[i]) == CLONE_VD_FILE, "'%s' is a file", files[i]);
+    for (size_t i = 0; i < ARRAY_COUNT(disks); ++i) CHECK(validate_dest(disks[i]) == CLONE_VD_DISK, "'%s' is not a file", disks[i]);
+}
+
 static void test_find_pair(void) {
     fake_add("/dev/sda", "", "usb", "", "", "", 32 * TEST_GIB);
     fake_add("/dev/sda1", "/dev/sda", "usb", "vfat", "EFI", "", 512 * TEST_MIB);
@@ -58,23 +68,23 @@ static void test_find_pair(void) {
     fake_add("/dev/sdd1", "/dev/sdd", "ata", "ext4", "", "/mnt/data", TEST_GIB);
     const drive_mt *src = NULL, *dest = NULL;
 
-    CHECK(find_pair(&fake_vec, "sda", "sdb", &src, &dest) && strcmp(src->name, "/dev/sda") == 0 && strcmp(dest->name, "/dev/sdb") == 0, "disk to disk");
-    CHECK(find_pair(&fake_vec, "/dev/sda", "/dev/sdc/", &src, &dest), "path forms");
-    CHECK(find_pair(&fake_vec, "sda1", "sda2", &src, &dest), "sibling partitions");
-    CHECK(!find_pair(&fake_vec, "sda", "/dev/sda", &src, &dest) && err_is(ERRC_InvalidInput, "same device"), "same device");
-    CHECK(!find_pair(&fake_vec, "sda", "sda1", &src, &dest) && err_is(ERRC_InvalidInput, "/dev/sda1 is a partition of /dev/sda"), "target inside the source");
-    CHECK(!find_pair(&fake_vec, "sda2", "sda", &src, &dest) && err_is(ERRC_InvalidInput, "/dev/sda2 is a partition of /dev/sda"), "source inside the target");
-    CHECK(!find_pair(&fake_vec, "sda", "sdd", &src, &dest) && err_is(ERRC_DeviceBusy, "/dev/sdd1 is mounted at /mnt/data"), "mounted target");
-    CHECK(!find_pair(&fake_vec, "sdd", "sdc", &src, &dest) && err_is(ERRC_DeviceBusy, "can't change while it's copied"), "mounted source");
-    CHECK(!find_pair(&fake_vec, "sdx", "sdb", &src, &dest) && err_is(ERRC_DeviceNotFound, "'sdx' (source)"), "unknown source");
-    CHECK(!find_pair(&fake_vec, "sda", "sdx", &src, &dest) && err_is(ERRC_DeviceNotFound, "'sdx' (target)"), "unknown target");
-    CHECK(!find_pair(&fake_vec, "", "sdb", &src, &dest) && err_is(ERRC_InvalidInput, "not a valid disk name (source)"), "empty source");
+    CHECK(find_pair(&fake_vec, "sda", "sdb", &src, &dest, CLONE_VD_DISK) && strcmp(src->name, "/dev/sda") == 0 && strcmp(dest->name, "/dev/sdb") == 0, "disk to disk");
+    CHECK(find_pair(&fake_vec, "/dev/sda", "/dev/sdc/", &src, &dest, CLONE_VD_DISK), "path forms");
+    CHECK(find_pair(&fake_vec, "sda1", "sda2", &src, &dest, CLONE_VD_DISK), "sibling partitions");
+    CHECK(!find_pair(&fake_vec, "sda", "/dev/sda", &src, &dest, CLONE_VD_DISK) && err_is(ERRC_InvalidInput, "same device"), "same device");
+    CHECK(!find_pair(&fake_vec, "sda", "sda1", &src, &dest, CLONE_VD_DISK) && err_is(ERRC_InvalidInput, "/dev/sda1 is a partition of /dev/sda"), "target inside the source");
+    CHECK(!find_pair(&fake_vec, "sda2", "sda", &src, &dest, CLONE_VD_DISK) && err_is(ERRC_InvalidInput, "/dev/sda2 is a partition of /dev/sda"), "source inside the target");
+    CHECK(!find_pair(&fake_vec, "sda", "sdd", &src, &dest, CLONE_VD_DISK) && err_is(ERRC_DeviceBusy, "/dev/sdd1 is mounted at /mnt/data"), "mounted target");
+    CHECK(!find_pair(&fake_vec, "sdd", "sdc", &src, &dest, CLONE_VD_DISK) && err_is(ERRC_DeviceBusy, "can't change while it's copied"), "mounted source");
+    CHECK(!find_pair(&fake_vec, "sdx", "sdb", &src, &dest, CLONE_VD_DISK) && err_is(ERRC_DeviceNotFound, "'sdx' (source)"), "unknown source");
+    CHECK(!find_pair(&fake_vec, "sda", "sdx", &src, &dest, CLONE_VD_DISK) && err_is(ERRC_DeviceNotFound, "'sdx' (target)"), "unknown target");
+    CHECK(!find_pair(&fake_vec, "", "sdb", &src, &dest, CLONE_VD_DISK) && err_is(ERRC_InvalidInput, "not a valid disk name (source)"), "empty source");
     fake_clear();
 }
 
 static void test_copy_and_verify(void) {
     make_disks(DEST_SIZE);
-    fd_t *disks = open_disks(src_disk, dest_disk);
+    fd_t *disks = open_disks(src_disk, dest_disk, CLONE_VD_DISK);
     CHECK(disks != NULL, "open both");
     if (!disks) return;
 
@@ -95,14 +105,14 @@ static void test_copy_and_verify(void) {
 
     uint64_t bad_at = 1;
     fake_ioctl_hook = clone_hook;
-    CHECK(verify_disks(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE, &bad_at) == 0, "verify passes");
-    CHECK(verify_disks(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE + 4096, &bad_at) == 3 && bad_at == 8 * TEST_MIB, "short source, at %" PRIu64, bad_at);
+    CHECK(verify_disks(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE, &bad_at, CLONE_VD_DISK) == 0, "verify passes");
+    CHECK(verify_disks(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE + 4096, &bad_at, CLONE_VD_DISK) == 3 && bad_at == 8 * TEST_MIB, "short source, at %" PRIu64, bad_at);
 
     const uint8_t changed = 0x5A;
     CHECK(pwrite(disks[CLONE_DEST_IDX], &changed, 1, (off_t)(5 * TEST_MIB + 3)) == 1, "change one byte");
-    CHECK(verify_disks(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE, &bad_at) == 1 && bad_at == CLONE_BUFFER_SIZE, "verify finds it, at %" PRIu64, bad_at);
+    CHECK(verify_disks(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE, &bad_at, CLONE_VD_DISK) == 1 && bad_at == CLONE_BUFFER_SIZE, "verify finds it, at %" PRIu64, bad_at);
     flush_fails = true;
-    CHECK(verify_disks(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE, &bad_at) == 2, "cache flush fails");
+    CHECK(verify_disks(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE, &bad_at, CLONE_VD_DISK) == 2, "cache flush fails");
     flush_fails = false;
 
     capture_start(&capture, STDOUT_FILENO);
@@ -221,6 +231,64 @@ static void test_disk_clone(void) {
     fake_clear();
 }
 
+/**
+ * @brief Drives in test_dir look like block devices, so the image is given by its relative name to stay a regular file.
+ */
+static void test_clone_to_file(void) {
+    char *out = NULL;
+    struct stat st;
+    if (chdir(test_dir) != 0) exit(2);
+
+    add_disks(DEST_SIZE);
+    make_disks(DEST_SIZE);
+    globals.bypass_security_code = true;
+
+    CHECK(clone("backup.img", src_disk, &out), "clone to a new image: %s", err_val.err_buff);
+    CHECK(strstr(out, "new file") && strstr(out, "are free there"), "plan screen: '%s'", out);
+    CHECK(strstr(out, "is now a copy of") && strstr(out, "only root can read it"), "done screen: '%s'", out);
+    CHECK(!strstr(out, "replug") && !strstr(out, "untouched"), "no hints that are only for disks: '%s'", out);
+    free(out);
+    CHECK(file_size("backup.img") == SRC_SIZE && files_equal_at(src_disk, "backup.img", 0, SRC_SIZE), "the image matches the source");
+    CHECK(stat("backup.img", &st) == 0 && (st.st_mode & 0777) == 0600, "only the owner can read the image");
+    CHECK(src_untouched(), "the source is untouched");
+
+    CHECK(write_text("old.img", "precious"), "make an old image");
+    CHECK(!clone("old.img", src_disk, &out) && err_is(ERRC_IOError, "Failed to create file; old.img: File exists"), "an existing image is refused");
+    free(out);
+    char *old = read_text("old.img");
+    CHECK(old && strcmp(old, "precious") == 0, "the existing image is untouched");
+    free(old);
+
+    CHECK(!clone("nosuch/backup.img", src_disk, &out) && err_is(ERRC_IOError, "nosuch/backup.img: No such file or directory"), "missing folder");
+    free(out);
+    CHECK(!clone("/dev/sectrc-test.img", src_disk, &out) && err_is(ERRC_DeviceNotFound, "'/dev/sectrc-test.img' (target)"), "no image in /dev");
+    free(out);
+    CHECK(!clone("typo.", src_disk, &out) && err_is(ERRC_DeviceNotFound, "'typo.' (target)") && access("typo.", F_OK) != 0, "a typo creates no file");
+    free(out);
+
+    globals.bypass_security_code = false;
+    CHECK(!clone("stop.img", src_disk, &out) && err_is(ERRC_NoInput, "stdin is not a terminal"), "no terminal to ask on");
+    free(out);
+    CHECK(access("stop.img", F_OK) != 0, "no empty image stays there");
+
+    globals.bypass_security_code = true;
+    struct rlimit limit, small;
+    CHECK(getrlimit(RLIMIT_FSIZE, &limit) == 0, "read the file size limit");
+    small = limit;
+    small.rlim_cur = 5 * TEST_MIB;
+    signal(SIGXFSZ, SIG_IGN);
+    setrlimit(RLIMIT_FSIZE, &small);
+    const bool ok = clone("half.img", src_disk, &out);
+    setrlimit(RLIMIT_FSIZE, &limit);
+    signal(SIGXFSZ, SIG_DFL);
+    CHECK(!ok && err_is(ERRC_IOError, "the target is deleted again"), "a write error in the middle");
+    free(out);
+    CHECK(access("half.img", F_OK) != 0, "no half image stays there");
+    CHECK(src_untouched() && dest_untouched(), "no disk was written");
+
+    fake_clear();
+}
+
 int main(void) {
     test_init();
     snprintf(src_disk, sizeof(src_disk), "%s", test_path("srcdisk"));
@@ -230,8 +298,10 @@ int main(void) {
     fake_ioctl_hook = clone_hook;
 
     test_sizes();
+    test_validate_dest();
     test_find_pair();
     test_copy_and_verify();
     test_disk_clone();
+    test_clone_to_file();
     return test_done("clone");
 }

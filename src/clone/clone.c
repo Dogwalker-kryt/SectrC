@@ -14,6 +14,7 @@
 #include <inttypes.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <linux/fs.h>
 #include <sys/param.h>
 
@@ -24,11 +25,73 @@
 #define CLONE_DEST_IDX 1
 #define CLONE_DISK_COUNT 2
 
+#define CLONE_VD_DISK 0
+#define CLONE_VD_FILE 1
+#define CLONE_VD_ERR -1
+
+static uint8_t validate_dest(const char *dest_str) {
+    const char *dev_prefix = "/dev/";
+    char *a0;
+
+    uint8_t res = CLONE_VD_ERR;
+    
+    const char *dot = strrchr(dest_str, '.');
+    if (dot && dot != dest_str && (strcmp(dot, ".img") == 0 || strcmp(dot, ".bin") == 0)) goto _Lvd_file;
+    else goto _Lvd_disk;
+
+_Lvd_disk:
+    res = CLONE_VD_DISK;
+    goto _Lvd_out;
+
+_Lvd_file:
+    a0 = strstr(dest_str, dev_prefix);
+    if (!a0) goto _Lvd_file2;
+    if (a0 == dest_str) {
+        res = CLONE_VD_DISK;
+        goto _Lvd_out;
+    }
+
+    _Lvd_file2:
+    res = CLONE_VD_FILE;
+
+_Lvd_out:
+    return res;
+}
+
+/**
+ * @brief opens the cloning destination, file or disk 
+ * 
+ * @param dest_str 
+ * @return fd_t (-1 on error, Sets ERR)
+ */
+static fd_t open_dest(const char *dest_str, int dest_type) {
+    fd_t dest_fd = 0;
+
+    if (dest_type == CLONE_VD_FILE) goto _Lod_file;
+    else if (dest_type == CLONE_VD_DISK) goto _Lod_disk;
+
+_Lod_disk:
+    dest_fd = open_disk(dest_str, DISK_WRITE);
+    if (dest_fd == -1) return -1;
+    goto _Lod_out;
+
+_Lod_file:
+    dest_fd = open(dest_str, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (dest_fd == -1) {
+        if (errno == EBUSY) ERR(ERRC_DeviceBusy, NULL, "%s is in use (mounted, swap, LVM or RAID)", dest_str);
+        else ERR(ERRC_IOError, NULL, "Failed to create file; %s: %s", dest_str, strerror(errno));
+        return -1;
+    }
+
+_Lod_out:
+    return dest_fd;
+}
+
 /**
  * @brief Opens the source and destination drives for cloning. uses malloc
  * @return the fds at CLONE_SRC_IDX and CLONE_DEST_IDX (close_disks + free it), or NULL on failure (ERR is set)
  */
-static fd_t *open_disks(const char *__src, const char *__dest) {
+static fd_t *open_disks(const char *__src, const char *__dest, int dest_type) {
     fd_t *disks_arr = (fd_t*)malloc(sizeof(fd_t) * CLONE_DISK_COUNT);
     if (!disks_arr) {
         ERR(ERRC_AllocationFault, NULL, "Failed to allocate the disk array for cloning");
@@ -43,7 +106,7 @@ static fd_t *open_disks(const char *__src, const char *__dest) {
 
     disks_arr[CLONE_SRC_IDX] = src;
 
-    const fd_t dest = open_disk(__dest, DISK_WRITE);
+    const fd_t dest = open_dest(__dest, dest_type);
     if (dest < 0) {
         close(src);
         free(disks_arr);
@@ -70,12 +133,19 @@ static bool check_sizes(const char *src_path, uint64_t src_size, const char *des
     return false;
 }
 
-static bool get_sizes(const fd_t *disks, const char *src_path, const char *dest_path, uint64_t *src_size, uint64_t *dest_size) {
+static bool get_sizes(const fd_t *disks, const char *src_path, const char *dest_path, uint64_t *src_size, uint64_t *dest_size, int dest_type) {
     if (get_disk_size(disks[CLONE_SRC_IDX], src_size) != 0) {
         ERR(ERRC_IOError, NULL, "Failed to get drive size for cloning; %s: %s", src_path, strerror(errno));
         return false;
     }
-    if (get_disk_size(disks[CLONE_DEST_IDX], dest_size) != 0) {
+    if (dest_type == CLONE_VD_FILE) {
+        struct statvfs fs;
+        if (fstatvfs(disks[CLONE_DEST_IDX], &fs) != 0) {
+            ERR(ERRC_IOError, NULL, "Failed to get the free space for cloning; %s: %s", dest_path, strerror(errno));
+            return false;
+        }
+        *dest_size = (uint64_t)fs.f_bavail * fs.f_frsize;
+    } else if (get_disk_size(disks[CLONE_DEST_IDX], dest_size) != 0) {
         ERR(ERRC_IOError, NULL, "Failed to get drive size for cloning; %s: %s", dest_path, strerror(errno));
         return false;
     }
@@ -115,23 +185,9 @@ static const drive_mt *find_named(const Vec *vec, const char *disk_name, const c
  * @brief Finds both drives in @p vec and checks that they can be cloned: not the same, not overlapping, not mounted.
  * @return true with @p src and @p dest set, false on failure (ERR is set)
  */
-static bool find_pair(const Vec *vec, const char *disk_src, const char *disk_dest, const drive_mt **src, const drive_mt **dest) {
+static bool find_pair(const Vec *vec, const char *disk_src, const char *disk_dest, const drive_mt **src, const drive_mt **dest, int dest_type) {
     const drive_mt *source = find_named(vec, disk_src, "source");
     if (!source) return false;
-
-    const drive_mt *target = find_named(vec, disk_dest, "target");
-    if (!target) return false;
-
-    if (source == target) {
-        ERR(ERRC_InvalidInput, NULL, "Source and target are the same device (%s)", source->name);
-        return false;
-    }
-
-    const bool target_in_source = strcmp(target->parent, source->name) == 0;
-    if (target_in_source || strcmp(source->parent, target->name) == 0) {
-        ERR(ERRC_InvalidInput, NULL, "Source and target overlap; %s is a partition of %s", target_in_source ? target->name : source->name, target_in_source ? source->name : target->name);
-        return false;
-    }
 
     const drive_mt *mounted = find_mounted(vec, source);
     if (mounted) {
@@ -139,20 +195,44 @@ static bool find_pair(const Vec *vec, const char *disk_src, const char *disk_des
         return false;
     }
 
-    mounted = find_mounted(vec, target);
-    if (mounted) {
-        ERR(ERRC_DeviceBusy, NULL, "Refusing to overwrite a mounted device; %s is mounted at %s, unmount it first", mounted->name, mounted->mountpoint);
-        return false;
+    if (dest_type == CLONE_VD_DISK) {
+        
+        const drive_mt *target = find_named(vec, disk_dest, "target");
+        if (!target) return false;
+
+        mounted = find_mounted(vec, target);
+        if (mounted) {
+            ERR(ERRC_DeviceBusy, NULL, "Refusing to overwrite a mounted device; %s is mounted at %s, unmount it first", mounted->name, mounted->mountpoint);
+            return false;
+        }
+    
+        if (source == target) {
+            ERR(ERRC_InvalidInput, NULL, "Source and target are the same device (%s)", source->name);
+            return false;
+        }
+    
+        const bool target_in_source = strcmp(target->parent, source->name) == 0;
+        if (target_in_source || strcmp(source->parent, target->name) == 0) {
+            ERR(ERRC_InvalidInput, NULL, "Source and target overlap; %s is a partition of %s", target_in_source ? target->name : source->name, target_in_source ? source->name : target->name);
+            return false;
+        }
+        
+        *dest = target;
     }
 
     *src = source;
-    *dest = target;
     return true;
 }
 
 
-static uint8_t verify_disks(fd_t src, fd_t dest, uint64_t size, uint64_t *bad_at) {
-    if ((ioctl(src, BLKFLSBUF) || ioctl(dest, BLKFLSBUF)) != 0) return 2;
+static uint8_t verify_disks(fd_t src, fd_t dest, uint64_t size, uint64_t *bad_at, int dest_type) {
+    if (ioctl(src, BLKFLSBUF) != 0) return 2;
+
+    if (dest_type == CLONE_VD_DISK) {
+        if (ioctl(dest, BLKFLSBUF) != 0) return 2;        
+    } else {
+        if (posix_fadvise(dest, 0, 0, POSIX_FADV_DONTNEED) != 0) return 2;
+    }
 
     static char a[CLONE_BUFFER_SIZE], b[CLONE_BUFFER_SIZE];
 
@@ -220,10 +300,11 @@ static const char *copy_error(int32_t error) {
 }
 
 
-// TODO: add support for cloning to .img files
 bool disk_clone(const char *disk_dest, const char *disk_src) {
     const fd_t *disks_array = NULL;
     const drive_mt *src = NULL, *dest = NULL;
+
+    uint8_t dest_type = validate_dest(disk_dest);
 
     uint64_t copied = 0;
     uint64_t src_size = 0;
@@ -236,40 +317,47 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
         goto _exit_failure;
     }
 
-    if (!find_pair(&disks_vec, disk_src, disk_dest, &src, &dest)) {
+    if (!find_pair(&disks_vec, disk_src, disk_dest, &src, &dest, dest_type)) {
         goto _exit_failure;
     }
 
-    disks_array = open_disks(src->name, dest->name);
+    const char *dest_name = dest ? dest->name : disk_dest;
+
+    disks_array = open_disks(src->name, dest_name, dest_type);
     if (!disks_array) {
         goto _exit_failure;
     }
 
-    if (!get_sizes(disks_array, src->name, dest->name, &src_size, &dest_size)) {
+    if (!get_sizes(disks_array, src->name, dest_name, &src_size, &dest_size, dest_type)) {
         goto _exit_failure;
     }
 
-    const bool dest_is_disk = dest->parent[0] == '\0';
-    if (src->parent[0] == '\0' && dest_is_disk && !check_sector_sizes(disks_array, src->name, dest->name)) {
-        goto _exit_failure;
+    bool dest_is_disk = false;
+    if (dest_type == CLONE_VD_DISK) {
+        dest_is_disk = dest->parent[0] == '\0';
+        if (src->parent[0] == '\0' && dest_is_disk && !check_sector_sizes(disks_array, src->name, dest_name)) {
+            goto _exit_failure;
+        }
     }
 
-    cl_print_plan(&disks_vec, src, dest, src_size, dest_size);
+    if (dest_type == CLONE_VD_DISK) cl_print_plan(&disks_vec, src, dest, src_size, dest_size);
+    else cl_print_plan_file(&disks_vec, src, dest_name, src_size, dest_size);
 
     if (!globals.bypass_security_code) {
         if (!isatty(STDIN_FILENO)) {
-            ERR(ERRC_NoInput, NULL, "Cannot ask for confirmation; stdin is not a terminal, refusing to overwrite %s", dest->name);
+            ERR(ERRC_NoInput, NULL, "Cannot ask for confirmation; stdin is not a terminal, refusing to overwrite %s", dest_name);
             goto _exit_failure;
         }
 
-        if (!cl_confirm_clone(src->name, dest->name, dest_size)) {
+        if (!cl_confirm_clone(src->name, dest_name, dest_type == CLONE_VD_DISK ? dest_size : src_size)) {
             ui_cancelled();
-            LOG_INFO_FMT("Clone of %s to %s cancelled by user", src->name, dest->name);
+            LOG_INFO_FMT("Clone of %s to %s cancelled by user", src->name, dest_name);
+            if (dest_type == CLONE_VD_FILE) unlink(disk_dest);
             goto _exit_success;
         }
     }
 
-    LOG_INFO_FMT("Clone of %s to %s (%" PRIu64 " bytes) started%s", src->name, dest->name, src_size, globals.bypass_security_code ? " without confirmation" : "");
+    LOG_INFO_FMT("Clone of %s to %s (%" PRIu64 " bytes) started%s", src->name, dest_name, src_size, globals.bypass_security_code ? " without confirmation" : "");
 
     putchar('\n');
     ui_progress_t bar;
@@ -277,18 +365,19 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
     if (!clone_copy(disks_array[CLONE_SRC_IDX], disks_array[CLONE_DEST_IDX], src_size, &copied, &bar)) {
         const int32_t error = errno;
         ui_progress_stop(&bar, false);
-        ERR(ERRC_IOError, NULL, "Clone failed, the target is now incomplete; %s → %s stopped at byte %" PRIu64 ": %s", src->name, dest->name, copied, copy_error(error));
+        ERR(ERRC_IOError, NULL, "Clone failed, the target is %s; %s → %s stopped at byte %" PRIu64 ": %s", dest_type == CLONE_VD_DISK ? "now incomplete" : "deleted again", src->name, dest_name, copied, copy_error(error));
         goto _exit_failure;
     }
     const double seconds = ui_progress_seconds(&bar);
     ui_progress_stop(&bar, true);
 
-    const bool replug_hint = dest_is_disk && ioctl(disks_array[CLONE_DEST_IDX], BLKRRPART) != 0;
-
-    LOG_INFO_FMT("Cloned %s to %s (%" PRIu64 " bytes)", src->name, dest->name, src_size);
+    bool replug_hint = false;
+    if (dest_type == CLONE_VD_DISK) replug_hint = dest_is_disk && ioctl(disks_array[CLONE_DEST_IDX], BLKRRPART) != 0;
+    
+    LOG_INFO_FMT("Cloned %s to %s (%" PRIu64 " bytes)", src->name, dest_name, src_size);
 
     uint64_t bad_at = 0;
-    const uint8_t verification = verify_disks(disks_array[CLONE_SRC_IDX], disks_array[CLONE_DEST_IDX], src_size, &bad_at);
+    const uint8_t verification = verify_disks(disks_array[CLONE_SRC_IDX], disks_array[CLONE_DEST_IDX], src_size, &bad_at, dest_type);
 
     if (verification == 2) {
         ERR(ERRC_IOError, NULL, "Failed to clear disk buffers");
@@ -301,10 +390,12 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
         goto _exit_failure;
     }
     
-    cl_print_done(src->name, dest->name, src_size, dest_size, seconds, replug_hint);
+    if (dest_type == CLONE_VD_DISK) cl_print_done(src->name, dest_name, src_size, dest_size, seconds, replug_hint);
+    else cl_print_done_file(src->name, dest_name, src_size, seconds);
     goto _exit_success;
 
 _exit_failure:
+    if (dest_type == CLONE_VD_FILE && disks_array) unlink(disk_dest);
     close_disks(disks_array);
     vec_free(&disks_vec);
     free((void *)disks_array);
