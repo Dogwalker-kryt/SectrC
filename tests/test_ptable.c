@@ -72,6 +72,10 @@ static void put_gpt_entry(uint8_t *disk, size_t slot, const uint8_t *type, const
     for (size_t i = 0; name[i]; ++i) entry[GPT_ENTRY_OFF_NAME + i * 2] = (uint8_t)name[i];
 }
 
+static void put_list_crc(uint8_t *disk) {
+    put_number(disk + PT_SIZE + 88, crc32(disk + 2 * PT_SIZE, GPT_LIST_SIZE), 4);
+}
+
 static void test_gpt(void) {
     static const uint8_t linux_type[GPT_TYPE_SIZE] = {0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47, 0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4};
     static const uint8_t other_type[GPT_TYPE_SIZE] = {1, 2, 3};
@@ -87,19 +91,27 @@ static void test_gpt(void) {
     put_number(header + GPT_OFF_ENTRY_COUNT, GPT_MAX_PARTS, 4);
     put_number(header + GPT_OFF_ENTRY_SIZE, GPT_ENTRY_SIZE, 4);
 
+    put_list_crc(disk);
     CHECK(read_disk(disk, sizeof(disk), &out) && strstr(out, "GPT · 0 partitions"), "an empty GPT: %s", out);
     free(out);
 
     put_gpt_entry(disk, 0, linux_type, "root", 2048, 104447);
     put_gpt_entry(disk, 5, other_type, "a\033[8mb", 104448, 145407);
+    put_list_crc(disk);
     CHECK(read_disk(disk, sizeof(disk), &out) && strstr(out, "GPT · 2 partitions"), "two GPT partitions: %s", out);
     CHECK(strstr(out, "Linux ") && strstr(out, "root") && strstr(out, "50.0 MiB") && strstr(out, "Unknown") && strstr(out, "20.0 MiB"), "types, names and sizes: %s", out);
     CHECK(strstr(out, "a?[8mb"), "escape codes in a name are not printed");
     free(out);
 
     for (size_t i = 0; i < GPT_MAX_PARTS; ++i) put_gpt_entry(disk, i, linux_type, "012345678901234567890123456789012345", 2048, 4095);
+    put_list_crc(disk);
     CHECK(read_disk(disk, sizeof(disk), &out) && strstr(out, "GPT · 128 partitions"), "a full list");
     free(out);
+
+    disk[2 * PT_SIZE + 60] ^= 1;
+    CHECK(!read_disk(disk, sizeof(disk), &out) && err_is(ERRC_CorruptedData, "Failed to read the GPT"), "one flipped bit in the list is found");
+    free(out);
+    disk[2 * PT_SIZE + 60] ^= 1;
 
     CHECK(!read_disk(disk, sizeof(disk) - 1, &out) && err_is(ERRC_CorruptedData, "Failed to read the GPT"), "a list that is cut off");
     free(out);

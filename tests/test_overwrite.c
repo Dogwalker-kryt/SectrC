@@ -170,7 +170,7 @@ static void put_mbr_entry(uint8_t *sector, size_t slot, uint8_t type, uint32_t f
 
 static void put_gpt(const char *path, uint64_t first, uint64_t last) {
     uint8_t mbr[PT_SIZE] = {0}, header[PT_SIZE] = {0}, entry[GPT_ENTRY_SIZE] = {1};
-    static const uint8_t no_entries[GPT_LIST_SIZE];
+    static uint8_t list[GPT_LIST_SIZE];
     put_mbr_entry(mbr, 0, PT_TYPE_GPT, 1, UINT32_MAX);
     memcpy(header, GPT_SIGNATURE, GPT_SIGNATURE_SIZE);
     put_le(header + GPT_OFF_LIST_SECTOR, 2, 8);
@@ -178,10 +178,11 @@ static void put_gpt(const char *path, uint64_t first, uint64_t last) {
     put_le(header + GPT_OFF_ENTRY_SIZE, GPT_ENTRY_SIZE, 4);
     put_le(entry + GPT_ENTRY_OFF_FIRST_SECTOR, first, 8);
     put_le(entry + GPT_ENTRY_OFF_LAST_SECTOR, last, 8);
+    memcpy(list + 5 * GPT_ENTRY_SIZE, entry, sizeof(entry));
+    put_le(header + 88, crc32(list, sizeof(list)), 4);
     put_bytes(path, 0, mbr, sizeof(mbr));
     put_bytes(path, PT_SIZE, header, sizeof(header));
-    put_bytes(path, 2 * PT_SIZE, no_entries, sizeof(no_entries));
-    put_bytes(path, 2 * PT_SIZE + 5 * GPT_ENTRY_SIZE, entry, sizeof(entry));
+    put_bytes(path, 2 * PT_SIZE, list, sizeof(list));
 }
 
 /* Every MiB of the disk has to be zero ('0') or like before ('.'), e.g. "0..0". */

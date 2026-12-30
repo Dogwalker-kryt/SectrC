@@ -34,9 +34,14 @@ bool check_gpt(const uint8_t *entry) {
     return false;
 }
 
-gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
-    if (unlikely(!parts || !count)) return NULL;
+bool check_gpt_crc32_integrity(const uint8_t *header, const uint8_t *list) {
+    const uint32_t gpt_header_crc32 = (const uint32_t)readle_u64(header + 88, 4);
+    const uint32_t own_crc32_checksum = (const uint32_t)crc32(list, GPT_LIST_SIZE);
+    
+    return (gpt_header_crc32 == own_crc32_checksum);
+}
 
+gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
     uint8_t header[PT_SIZE];
     if (pread(fd, header, PT_SIZE, GPT_HEADER_SECTOR * PT_SECTOR_SIZE) != PT_SIZE) return NULL;
     if (memcmp(header, GPT_SIGNATURE, GPT_SIGNATURE_SIZE) != 0) return NULL;
@@ -50,6 +55,11 @@ gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count) {
     if (!list) return NULL;
 
     if (pread(fd, list, GPT_LIST_SIZE, (off_t)(list_sector * PT_SECTOR_SIZE)) != GPT_LIST_SIZE) {
+        free(list);
+        return NULL;
+    }
+
+    if (!check_gpt_crc32_integrity(header, list)) {
         free(list);
         return NULL;
     }

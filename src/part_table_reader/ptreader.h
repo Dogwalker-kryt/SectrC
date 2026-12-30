@@ -47,6 +47,7 @@ bool check_gpt(const uint8_t *entry);
 
 gpt_part_t *read_gpt(fd_t fd, gpt_part_t *parts, size_t *count);
 
+// bool check_gpt_crc32_integrity(const uint8_t *entry, const uint8_t *gpt_list);
 
 /**
  * @brief this is the function for the actual -pt feature for the argument with UI

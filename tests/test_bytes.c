@@ -7,9 +7,11 @@
 #pragma GCC target("avx2")
 #define readle_u64 avx2_readle_u64
 #define is_zero avx2_is_zero
+#define crc32 avx2_crc32
 #include "../src/bytes/bytes.c"
 #undef readle_u64
 #undef is_zero
+#undef crc32
 #pragma GCC pop_options
 #endif
 
@@ -48,8 +50,23 @@ static void test_is_zero(const char *name, is_zero_fn check) {
     CHECK(shifted_wrong == 0, "%s: %zu wrong answers with unaligned buffers", name, shifted_wrong);
 }
 
+/* The expected values come from zlib. */
+static void test_crc32(void) {
+    static uint8_t data[16384];
+    CHECK(crc32((const uint8_t *)"123456789", 9) == 0xCBF43926, "crc32 of the standard check text");
+    CHECK(crc32(data, 0) == 0x00000000, "crc32 of nothing");
+    CHECK(crc32(data, 4) == 0x2144DF1C, "crc32 of 4 zero bytes");
+    CHECK(crc32(data, sizeof(data)) == 0xAB54D286, "crc32 of an empty GPT entry list");
+
+    for (size_t i = 0; i < 92; ++i) data[i] = (uint8_t)(i * 7 + 3);
+    CHECK(crc32(data, 92) == 0xD0108A5C, "crc32 of 92 bytes, like a GPT header");
+    data[50] ^= 1;
+    CHECK(crc32(data, 92) != 0xD0108A5C, "one flipped bit changes the crc32");
+}
+
 int main(void) {
     test_init();
+    test_crc32();
     test_is_zero("is_zero", is_zero);
 #if defined(__x86_64__)
     if (__builtin_cpu_supports("avx2")) test_is_zero("is_zero with AVX2", avx2_is_zero);

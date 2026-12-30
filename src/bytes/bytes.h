@@ -19,3 +19,5 @@ bool is_zero(const uint8_t *buffer, size_t len);
  */
 // __attribute__((target("avx2")))
 // bool is_zero_x4(const uint8_t *buffer, size_t len);
+
+uint32_t crc32(const uint8_t *a, size_t size);
