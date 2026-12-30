@@ -1,10 +1,10 @@
 #include "health_ui.h"
-#include "../disk/disk.h"
+#include "../ui/ui.h"
+#include "../ui/ui_drive.h"
 #include <inttypes.h>
 
 #define KEY_WIDTH 16
 #define BAR_WIDTH 20
-#define SIZE_STR_SIZE 16
 #define ATTR_NAME_WIDTH 24
 
 static const char *attr_name(uint8_t id) {
@@ -55,54 +55,41 @@ static const char *attr_name(uint8_t id) {
 }
 
 static void print_header(const drive_mt *disk) {
-    char name[DEVICE_NAME_SIZE], size[SIZE_STR_SIZE];
+    char name[DEVICE_NAME_SIZE];
     device_basename(disk->name, name, sizeof(name));
-    ui_format_size(disk->size, size, sizeof(size));
 
-    printf("\n  %sHealth%s  ", BOLD, RST);
+    ui_title("Health");
     ui_disk(name);
-    if (disk->model[0]) ui_info("%s", disk->model);
-    ui_info("%s", ui_bus_label(disk->bus));
-    ui_info("%s\n", size);
+    ui_drive_info(disk, disk->size);
+    putchar('\n');
 }
 
 static void print_verdict(HEALTH_LEVEL level, const char *reason) {
     putchar('\n');
     if (level == HEALTH_OK) ui_ok("%sHealthy%s  %s%s%s", BOLD, RST, GRAY, reason, RST);
-    else if (level == HEALTH_WARNING) printf("  %s%s!%s %s%sWarning%s  %s\n", BOLD, YELLOW, RST, BOLD, YELLOW, RST, reason);
-    else printf("  %s%s✘%s %s%sFailing%s  %s\n", BOLD, RED, RST, BOLD, RED, RST, reason);
-}
-
-static void print_key(const char *key) {
-    printf("    %s%-*s%s ", GRAY, KEY_WIDTH, key, RST);
+    else if (level == HEALTH_WARNING) ui_warn("%s%sWarning%s  %s", BOLD, YELLOW, RST, reason);
+    else ui_fail("%s%sFailing%s  %s", BOLD, RED, RST, reason);
 }
 
 static void print_u64(const char *key, uint64_t value) {
-    print_key(key);
-    printf("%" PRIu64 "\n", value);
+    ui_field(key, KEY_WIDTH, "%" PRIu64, value);
 }
 
 static void print_bad_count(const char *key, uint64_t value) {
-    print_key(key);
-    if (value > 0) printf("%s%s%" PRIu64 "%s\n", BOLD, YELLOW, value, RST);
-    else printf("%" PRIu64 "\n", value);
+    if (value > 0) ui_field(key, KEY_WIDTH, "%s%s%" PRIu64 "%s", BOLD, YELLOW, value, RST);
+    else print_u64(key, value);
 }
 
 static void print_bytes(const char *key, uint64_t bytes) {
-    char size[SIZE_STR_SIZE];
-    ui_format_size(bytes, size, sizeof(size));
-    print_key(key);
-    printf("%s\n", size);
+    ui_field(key, KEY_WIDTH, "%s", ui_size(bytes).text);
 }
 
 static void print_hours(const char *key, uint64_t hours) {
-    print_key(key);
-    printf("%" PRIu64 " h  %s(%" PRIu64 " days)%s\n", hours, GRAY, hours / 24, RST);
+    ui_field(key, KEY_WIDTH, "%" PRIu64 " h  %s(%" PRIu64 " days)%s", hours, GRAY, hours / 24, RST);
 }
 
 static void print_temperature(const char *key, int64_t celsius) {
-    print_key(key);
-    printf("%" PRId64 " °C\n", celsius);
+    ui_field(key, KEY_WIDTH, "%" PRId64 " °C", celsius);
 }
 
 void print_nvme_health(const drive_mt *disk, const nvme_health_t *health) {
@@ -111,11 +98,10 @@ void print_nvme_health(const drive_mt *disk, const nvme_health_t *health) {
 
     ui_section("Status");
     print_temperature("temperature", health->temperature);
-    print_key("life used");
+    ui_key("life used", KEY_WIDTH);
     ui_bar((double)health->percentage_used / 100.0, BAR_WIDTH);
     putchar('\n');
-    print_key("spare");
-    printf("%u%%  %s(warns below %u%%)%s\n", health->available_spare, GRAY, health->spare_threshold, RST);
+    ui_field("spare", KEY_WIDTH, "%u%%  %s(warns below %u%%)%s", health->available_spare, GRAY, health->spare_threshold, RST);
 
     ui_section("Usage");
     print_hours("power on", health->power_on_hours);
@@ -168,13 +154,13 @@ static void print_attr_row(const ata_attr_t *attr) {
 void print_ata_smart(const drive_mt *disk, const ata_smart_t *smart) {
     print_header(disk);
     print_verdict(smart->level, smart->reason);
-    if (!smart->checksum_ok) printf("  %s%s!%s %sthe SMART data checksum is wrong, values may be off%s\n", BOLD, YELLOW, RST, GRAY, RST);
+    if (!smart->checksum_ok) ui_warn("%sthe SMART data checksum is wrong, values may be off%s", GRAY, RST);
 
     ui_section("Summary");
     print_ata_summary(smart);
 
     ui_section("Attributes");
-    printf("%s    %3s  %-*s %5s %5s %6s  %s%s\n", GRAY, "ID", ATTR_NAME_WIDTH, "NAME", "VALUE", "WORST", "THRESH", "RAW", RST);
+    ui_detail(GRAY, "%3s  %-*s %5s %5s %6s  %s", "ID", ATTR_NAME_WIDTH, "NAME", "VALUE", "WORST", "THRESH", "RAW");
     for (size_t i = 0; i < smart->count; ++i) print_attr_row(&smart->attrs[i]);
     putchar('\n');
 }

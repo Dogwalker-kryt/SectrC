@@ -15,7 +15,7 @@
 #include "disk_health/health.h"
 #include "mount/mount.h"
 #include "write_iso/iso_to_disk.h"
-#include "part_table_reader/ptreader.h"
+#include "ptreader/ptreader.h"
 #include "security/permission.h"
 #include "speed/disk_speed.h"
 #include "hex/hex.h"
@@ -161,7 +161,7 @@ static bool fingerprint(const char *value, void *context) {
     char hash[FINGERPRINT_SHA256_HEX_SIZE + 1];
     if (unlikely(!fingerprint_disk(value, hash))) return false;
 
-    printf("\n  %sFingerprint%s  ", BOLD, RST);
+    ui_title("Fingerprint");
     ui_disk(value);
     printf("\n    %sSHA-256%s  %s\n\n", GRAY, RST, hash);
     return true;

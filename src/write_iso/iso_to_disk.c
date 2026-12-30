@@ -4,6 +4,7 @@
 #include "../disk/disk.h"
 #include "../Debug/sectr_err.h"
 #include "../security/permission.h"
+#include "../ui/ui.h"
 #include <sys/stat.h>
 #include <sys/param.h>
 #include <errno.h>
@@ -192,7 +193,7 @@ bool iso_flasher(const char *iso_path, const char *disk_name) {
         }
 
         if (!iso_confirm_write(iso_path, disk_str, disk_size)) {
-            iso_print_cancelled();
+            ui_cancelled();
             res = true;
             goto _Lout;
         }

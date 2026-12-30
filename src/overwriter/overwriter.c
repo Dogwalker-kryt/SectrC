@@ -9,8 +9,9 @@
 #include "../security/permission.h"
 #include "../spinner/spinner.h"
 #include "../ui/ui.h"
+#include "../ui/ui_progress.h"
 #include "../bytes/bytes.h"
-#include "../part_table_reader/ptreader.h"
+#include "../ptreader/ptreader.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -68,8 +69,9 @@ static om_result_t check_zero(fd_t fd, uint64_t size) {
         return result;
     }
 
-    printf("  %schecking that everything is zero%s\n", GRAY, RST);
-    print_progress(0, size);
+    ui_note(GRAY, "checking that everything is zero");
+    ui_progress_t bar;
+    ui_progress_start(&bar, size);
     while (checked < size) {
         const uint64_t to_read = (uint64_t)MIN(ZERO_CHECK_READ_BUFF_SIZE, size - checked);
         const ssize_t read = pread(fd, buffer, (size_t)to_read, (off_t)checked);
@@ -85,13 +87,13 @@ static om_result_t check_zero(fd_t fd, uint64_t size) {
             goto out;
         }
         checked += read;
-        print_progress(checked, size);
+        ui_progress_set(&bar, checked);
     }
     result = OM_DONE;
 
 out:
     putchar('\n');
-    if (result == OM_NOT_ZERO) printf("  %sthere is still data on it%s\n", YELLOW, RST);
+    if (result == OM_NOT_ZERO) ui_note(YELLOW, "there is still data on it");
     free(buffer);
     return result;
 }
@@ -153,7 +155,8 @@ static bool om_perform_zeroout(int32_t fd, uint64_t size) {
 
     if (!use_direct_io(fd)) goto out;
 
-    print_progress(0, size);
+    ui_progress_t bar;
+    ui_progress_start(&bar, size);
     while (written < size) {
         const size_t to_write = (size_t)MIN((uint64_t)WRITE_BUFFER_SIZE, size - written);
         const ssize_t put = write(fd, write_buffer, to_write);
@@ -165,7 +168,7 @@ static bool om_perform_zeroout(int32_t fd, uint64_t size) {
         }
 
         written += (uint64_t)put;
-        print_progress((written + checked) / 2, size);
+        ui_progress_set(&bar, (written + checked) / 2);
         if (written - checked < SYNC_CHUNK_SIZE && written < size) continue;
 
         if (fdatasync(fd) != 0) {
@@ -188,7 +191,7 @@ static bool om_perform_zeroout(int32_t fd, uint64_t size) {
             }
 
             checked += (uint64_t)got;
-            print_progress((written + checked) / 2, size);
+            ui_progress_set(&bar, (written + checked) / 2);
         }
     }
     result = true;
@@ -205,7 +208,7 @@ static bool erase(int32_t fd, uint64_t size, const char *queue_disk_name, const 
     check_support(queue_disk_name, &support);
 
     if (support.blksecurediscard) {
-        printf("  %ssecure discard…%s\n", GRAY, RST);
+        ui_note(GRAY, "secure discard…");
         om_result_t result = om_perform_secure_discard(fd, size);
         if (result == OM_DONE) result = check_zero(fd, size);
         if (result == OM_FAILED) return false;
@@ -213,14 +216,14 @@ static bool erase(int32_t fd, uint64_t size, const char *queue_disk_name, const 
     }
 
     if (support.blkdiscard) {
-        printf("  %sdiscarding…%s\n", GRAY, RST);
+        ui_note(GRAY, "discarding…");
         om_result_t result = om_perform_discard(fd, size);
         if (result == OM_DONE) result = check_zero(fd, size);
         if (result == OM_FAILED) return false;
         if (result == OM_DONE) { *method = "discard"; return true; }
     }
 
-    printf("  %swriting zeros and checking them, this can take long%s\n", GRAY, RST);
+    ui_note(GRAY, "writing zeros and checking them, this can take long");
     if (!om_perform_zeroout(fd, size)) return false;
     *method = "zero fill";
     return true;
@@ -242,7 +245,7 @@ static size_t find_partitions(fd_t fd, disk_range_t ranges[GPT_MAX_PARTS]) {
     if (check_gpt(pt_entry)) {
         gpt_part_t gpt_parts[GPT_MAX_PARTS];
         if (!read_gpt(fd, gpt_parts, &count)) {
-            printf("  %scan't read the GPT, clearing only the start and end of the disk%s\n", YELLOW, RST);
+            ui_note(YELLOW, "can't read the GPT, clearing only the start and end of the disk");
             return 0;
         }
         for (size_t i = 0; i < count; ++i) ranges[i] = (disk_range_t){gpt_parts[i].first_sector * PT_SECTOR_SIZE, gpt_parts[i].sector_count * PT_SECTOR_SIZE};
@@ -324,7 +327,7 @@ static bool fast_erase(fd_t fd, uint64_t size, bool whole_disk) {
         if (!clear_ends(fd, zeros, read_buffer, parts[i].start, MIN(parts[i].size, size - parts[i].start))) goto out;
     }
 
-    if (whole_disk && ioctl(fd, BLKRRPART) != 0) printf("  %sreplug the disk, Linux still remembers the old partitions%s\n", GRAY, RST);
+    if (whole_disk && ioctl(fd, BLKRRPART) != 0) ui_note(GRAY, "replug the disk, Linux still remembers the old partitions");
     result = true;
 
 out:
@@ -392,9 +395,6 @@ bool disk_overwrite(const char *disk_name) {
         return false;
     }
 
-    char size_str[16];
-    ui_format_size(size, size_str, sizeof(size_str));
-
     const bool whole_disk = target->parent[0] == '\0';
     print_erase_list(&vec, target);
     vec_free(&vec);
@@ -406,8 +406,8 @@ bool disk_overwrite(const char *disk_name) {
             return false;
         }
 
-        if (!ow_confirm_erase(device_path, size_str, globals.quick_erase)) {
-            ow_print_cancelled();
+        if (!ow_confirm_erase(device_path, size, globals.quick_erase)) {
+            ui_cancelled();
 
             LOG_INFO_FMT("Overwrite of %s cancelled by user", device_path);
             
@@ -427,6 +427,6 @@ bool disk_overwrite(const char *disk_name) {
     
     LOG_INFO_FMT("Overwrote %s (%" PRIu64 " bytes) using %s", device_path, size, method);
     
-    ow_print_done(device_path, size_str, method);
+    ow_print_done(device_path, size, method);
     return true;
 }

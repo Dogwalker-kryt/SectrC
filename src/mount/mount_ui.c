@@ -1,17 +1,14 @@
 #include "mount_ui.h"
-
-#define SIZE_STR_SIZE 16
+#include "../ui/ui.h"
 
 void print_mounted(const drive_mt *drive, const char *mountpoint, bool read_only, bool created) {
-    char size[SIZE_STR_SIZE];
-    ui_format_size(drive->size, size, sizeof(size));
+    char label[sizeof(drive->label) + 4] = "";
+    if (drive->label[0]) snprintf(label, sizeof(label), " \"%s\"", drive->label);
 
     putchar('\n');
-    printf("  %s%s✔%s %s%s%s mounted at %s%s%s  %s%s", BOLD, GREEN, RST, BOLD, drive->name, RST, BOLD, mountpoint, RST, GRAY, drive->fstype);
-    if (drive->label[0]) printf(" \"%s\"", drive->label);
-    printf(" · %s%s\n", size, RST);
-
-    if (read_only) printf("    %s%s!%s mounted read-only, the drive is write-protected\n", BOLD, YELLOW, RST);
-    if (created) printf("    %screated %s%s\n", GRAY, mountpoint, RST);
-    printf("    %sunmount with%s %s -umnt %s\n\n", GRAY, RST, ui_program_name, mountpoint);
+    ui_ok("%s%s%s mounted at %s%s%s  %s%s%s · %s%s", BOLD, drive->name, RST, BOLD, mountpoint, RST, GRAY, drive->fstype, label, ui_size(drive->size).text, RST);
+    if (read_only) ui_detail("", "%s%s!%s mounted read-only, the drive is write-protected", BOLD, YELLOW, RST);
+    if (created) ui_detail(GRAY, "created %s", mountpoint);
+    ui_detail(GRAY, "unmount with%s %s -umnt %s", RST, ui_program_name, mountpoint);
+    putchar('\n');
 }

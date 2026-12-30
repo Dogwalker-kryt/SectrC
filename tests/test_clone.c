@@ -80,8 +80,11 @@ static void test_copy_and_verify(void) {
 
     capture_t capture;
     uint64_t copied = 0;
+    ui_progress_t bar;
     capture_start(&capture, STDOUT_FILENO);
-    const bool ok = clone_copy(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE, &copied);
+    ui_progress_start(&bar, SRC_SIZE);
+    const bool ok = clone_copy(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE, &copied, &bar);
+    ui_progress_stop(&bar, ok);
     char *out = capture_end(&capture);
     CHECK(ok && copied == SRC_SIZE, "copies everything");
     CHECK(strstr(out, "100%"), "progress reaches 100%%");
@@ -104,7 +107,7 @@ static void test_copy_and_verify(void) {
 
     capture_start(&capture, STDOUT_FILENO);
     errno = 0;
-    const bool past_end = clone_copy(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE + 4096, &copied);
+    const bool past_end = clone_copy(disks[CLONE_SRC_IDX], disks[CLONE_DEST_IDX], SRC_SIZE + 4096, &copied, &bar);
     const int32_t past_end_errno = errno;
     free(capture_end(&capture));
     CHECK(!past_end && past_end_errno == ENODATA && copied == SRC_SIZE, "a source shorter than its size gives ENODATA");
@@ -116,7 +119,7 @@ static void test_copy_and_verify(void) {
     const int src = open(src_disk, O_RDONLY);
     capture_start(&capture, STDOUT_FILENO);
     errno = 0;
-    const bool write_error = clone_copy(src, read_only, SRC_SIZE, &copied);
+    const bool write_error = clone_copy(src, read_only, SRC_SIZE, &copied, &bar);
     const int32_t write_errno = errno;
     free(capture_end(&capture));
     CHECK(!write_error && write_errno == EBADF && copied == 0, "a write error stops the copy");

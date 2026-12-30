@@ -17,8 +17,6 @@ void iso_print_plan(const char *iso_path, const char *disk_path, uint64_t iso_si
  */
 bool iso_confirm_write(const char *iso_path, const char *disk_path, uint64_t disk_size);
 
-void iso_print_cancelled(void);
-
 /**
  * @brief Starts a thread that draws the progress bar. It reads how much the disk really did from /sys/class/block/<disk>/stat, so the copy code doesn't have to report anything.
  *

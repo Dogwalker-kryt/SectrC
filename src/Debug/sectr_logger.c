@@ -167,7 +167,8 @@ bool view_logs(size_t lines_to_count) {
         return false;
     }
 
-    printf("\n  %sLog%s  %s%s  ·  %" PRIu64 " of %" PRIu64 " lines%s\n\n", BOLD, RST, GRAY, path, total_lines - lines_to_skip, total_lines, RST);
+    ui_title("Log");
+    printf("%s%s  ·  %" PRIu64 " of %" PRIu64 " lines%s\n\n", GRAY, path, total_lines - lines_to_skip, total_lines, RST);
 
     uint64_t line_number = 0;
     while (getline(&line, &capacity, globals.log_path.fd) != -1) {

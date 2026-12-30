@@ -9,9 +9,9 @@
 #include "../security/permission.h"
 #include "../spinner/spinner.h"
 #include "../ui/ui.h"
+#include "../ui/ui_progress.h"
 #include <errno.h>
 #include <inttypes.h>
-#include <time.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <linux/fs.h>
@@ -66,10 +66,7 @@ static void close_disks(const fd_t *__arr) {
 static bool check_sizes(const char *src_path, uint64_t src_size, const char *dest_path, uint64_t dest_size) {
     if (dest_size >= src_size) return true;
 
-    char src_str[16], dest_str[16];
-    ui_format_size(src_size, src_str, sizeof(src_str));
-    ui_format_size(dest_size, dest_str, sizeof(dest_str));
-    ERR(ERRC_OutOfRange, NULL, "Target is to small; %s has %" PRIu64 " bytes (%s), %s only %" PRIu64 " bytes (%s)", src_path, src_size, src_str, dest_path, dest_size, dest_str);
+    ERR(ERRC_OutOfRange, NULL, "Target is to small; %s has %" PRIu64 " bytes (%s), %s only %" PRIu64 " bytes (%s)", src_path, src_size, ui_size(src_size).text, dest_path, dest_size, ui_size(dest_size).text);
     return false;
 }
 
@@ -173,13 +170,6 @@ static uint8_t verify_disks(fd_t src, fd_t dest, uint64_t size, uint64_t *bad_at
 
 
 #define CLONE_SYNC_CHUNK (uint64_t)(64 * 1024 * 1024)
-#define PROGRESS_INTERVAL 0.25
-
-static double now_seconds(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
-}
 
 /**
  * @brief Copies the first @p size bytes of @p src to @p dst and flushes them to the target, with a progress line.
@@ -187,16 +177,14 @@ static double now_seconds(void) {
  * @param dst    target drive, opened with CLONE_WRITE, at least @p size bytes big
  * @param size   number of bytes to copy (the size of the source drive)
  * @param copied set to the number of bytes copied; on failure, where the copy stopped
+ * @param bar    progress bar, already started
  * @return true on success, false on failure with errno set (ENODATA: source ended early, ENOSPC: target full)
  */
-static bool clone_copy(fd_t src, fd_t dst, uint64_t size, uint64_t *copied) {
+static bool clone_copy(fd_t src, fd_t dst, uint64_t size, uint64_t *copied, ui_progress_t *bar) {
     static char buffer[CLONE_BUFFER_SIZE];
     uint64_t started = 0, flushed = 0;
-    const double start = now_seconds();
-    double last_print = start;
 
     *copied = 0;
-    cl_print_progress(0, size, 0.0);
     while (*copied < size) {
         const size_t to_read = (size_t)MIN((uint64_t)sizeof(buffer), size - *copied);
         const ssize_t got = pread(src, buffer, to_read, (off_t)*copied);
@@ -219,17 +207,10 @@ static bool clone_copy(fd_t src, fd_t dst, uint64_t size, uint64_t *copied) {
         flushed = started;
         if (sync_file_range(dst, (off_t)started, (off_t)(*copied - started), SYNC_FILE_RANGE_WRITE) != 0) return false;
         started = *copied;
-
-        const double now = now_seconds();
-        if (now - last_print < PROGRESS_INTERVAL) continue;
-        cl_print_progress(flushed, size, now - start);
-        last_print = now;
+        ui_progress_set(bar, flushed);
     }
 
-    if (fsync(dst) != 0) return false;
-    cl_print_progress(size, size, now_seconds() - start);
-    putchar('\n');
-    return true;
+    return fsync(dst) == 0;
 }
 
 static const char *copy_error(int32_t error) {
@@ -282,7 +263,7 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
         }
 
         if (!cl_confirm_clone(src->name, dest->name, dest_size)) {
-            cl_print_cancelled();
+            ui_cancelled();
             LOG_INFO_FMT("Clone of %s to %s cancelled by user", src->name, dest->name);
             goto _exit_success;
         }
@@ -291,14 +272,16 @@ bool disk_clone(const char *disk_dest, const char *disk_src) {
     LOG_INFO_FMT("Clone of %s to %s (%" PRIu64 " bytes) started%s", src->name, dest->name, src_size, globals.bypass_security_code ? " without confirmation" : "");
 
     putchar('\n');
-    const double start = now_seconds();
-    if (!clone_copy(disks_array[CLONE_SRC_IDX], disks_array[CLONE_DEST_IDX], src_size, &copied)) {
+    ui_progress_t bar;
+    ui_progress_start(&bar, src_size);
+    if (!clone_copy(disks_array[CLONE_SRC_IDX], disks_array[CLONE_DEST_IDX], src_size, &copied, &bar)) {
         const int32_t error = errno;
-        putchar('\n');
+        ui_progress_stop(&bar, false);
         ERR(ERRC_IOError, NULL, "Clone failed, the target is now incomplete; %s → %s stopped at byte %" PRIu64 ": %s", src->name, dest->name, copied, copy_error(error));
         goto _exit_failure;
     }
-    const double seconds = now_seconds() - start;
+    const double seconds = ui_progress_seconds(&bar);
+    ui_progress_stop(&bar, true);
 
     const bool replug_hint = dest_is_disk && ioctl(disks_array[CLONE_DEST_IDX], BLKRRPART) != 0;
 

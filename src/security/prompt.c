@@ -4,7 +4,7 @@
 #define PROMPT_LINE_SIZE 16
 
 static void vprint_prompt(const char *fmt, va_list args) {
-    fputs("  ", stderr);
+    fprintf(stderr, "  %s%s!%s ", BOLD, YELLOW, RST);
     vfprintf(stderr, fmt, args);
     fprintf(stderr, " %s[y/N]%s ", GRAY, RST);
     fflush(stderr);

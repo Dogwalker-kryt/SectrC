@@ -1,6 +1,6 @@
 #include "test.h"
-#include "../src/part_table_reader/ptreader.c"
-#include "../src/part_table_reader/pt_ui.c"
+#include "../src/ptreader/ptreader.c"
+#include "../src/ptreader/pt_ui.c"
 
 #define SECTOR_FILE "disk.img"
 

@@ -9,6 +9,7 @@
 #define COL_SIZE  9
 #define COL_MOUNT 14
 #define BAR_WIDTH 12
+#define KEY_WIDTH 12
 
 static bool is_partition(const drive_mt *drive) {
     return strcmp(drive->type, "partition") == 0;
@@ -36,15 +37,14 @@ static const char *mount_label(const drive_mt *drive) {
 }
 
 static void print_tree_row(const drive_mt *part, bool last) {
-    char size[16], name[DEVICE_NAME_SIZE];
-    ui_format_size(part->size, size, sizeof(size));
+    char name[DEVICE_NAME_SIZE];
     device_basename(part->name, name, sizeof(name));
 
-    printf("    %s%s%s ", GRAY, last ? "└─" : "├─", RST);
+    ui_branch(last);
     ui_pad(name, COL_NAME);
     putchar(' ');
     ui_pad(or_dash(part->fstype), COL_FS);
-    printf(" %*s  ", COL_SIZE, size);
+    printf(" %*s  ", COL_SIZE, ui_size(part->size).text);
 
     bool mounted = part->mountpoint[0] != '\0';
     fputs(mounted ? "" : GRAY, stdout);
@@ -61,19 +61,17 @@ static void print_tree_row(const drive_mt *part, bool last) {
 }
 
 static void print_tree_header(void) {
-    printf("%s       %-*s %-*s %*s  %-*s USAGE%s\n", GRAY, COL_NAME, "NAME", COL_FS, "FS", COL_SIZE, "SIZE", COL_MOUNT, "MOUNT", RST);
+    ui_detail(GRAY, "   %-*s %-*s %*s  %-*s USAGE", COL_NAME, "NAME", COL_FS, "FS", COL_SIZE, "SIZE", COL_MOUNT, "MOUNT");
 }
 
 static void print_disk_header(const drive_mt *disk) {
-    char size[16], name[DEVICE_NAME_SIZE];
-    ui_format_size(disk->size, size, sizeof(size));
+    char name[DEVICE_NAME_SIZE];
     device_basename(disk->name, name, sizeof(name));
 
     fputs("\n  ", stdout);
     ui_disk(name);
     ui_info("%s", or_dash(disk->model));
-    ui_info("%s", size);
-    putchar('\n');
+    ui_info("%s\n", ui_size(disk->size).text);
 
     printf("    %s", GRAY);
     printf("%s", disk->bus[0] ? ui_bus_label(disk->bus) : disk->type);
@@ -102,7 +100,7 @@ static void print_overview(const drive_mt *disks, size_t count) {
             continue;
         }
         if (children == 0) {
-            printf("    %s└─ no partitions%s\n", GRAY, RST);
+            ui_detail(GRAY, "└─ no partitions");
             continue;
         }
 
@@ -119,12 +117,11 @@ static void print_overview(const drive_mt *disks, size_t count) {
 }
 
 static void print_field(const char *key, const char *value) {
-    printf("    %s%-12s%s %s%s%s\n", GRAY, key, RST, value && value[0] ? "" : GRAY, or_dash(value), RST);
+    ui_field(key, KEY_WIDTH, "%s%s%s", value && value[0] ? "" : GRAY, or_dash(value), RST);
 }
 
 static void print_card(const drive_mt *drive) {
-    char size[16], line[160], parent[DEVICE_NAME_SIZE];
-    ui_format_size(drive->size, size, sizeof(size));
+    char parent[DEVICE_NAME_SIZE];
     device_basename(drive->parent, parent, sizeof(parent));
 
     fputs("\n  ", stdout);
@@ -133,10 +130,9 @@ static void print_card(const drive_mt *drive) {
     else ui_info("%s disk", drive->bus[0] ? ui_bus_label(drive->bus) : drive->type);
     putchar('\n');
 
-    printf("    %s──────────────────────────────────────────────────%s\n", GRAY, RST);
+    ui_detail(GRAY, "──────────────────────────────────────────────────");
 
-    snprintf(line, sizeof(line), "%s  %s(%" PRIu64 " bytes)%s", size, GRAY, drive->size, RST);
-    print_field("Size", line);
+    ui_field("Size", KEY_WIDTH, "%s  %s(%" PRIu64 " bytes)%s", ui_size(drive->size).text, GRAY, drive->size, RST);
     print_field("Filesystem", drive->fstype);
     print_field("Label", drive->label);
     print_field("UUID", drive->uuid);
@@ -145,12 +141,9 @@ static void print_card(const drive_mt *drive) {
     uint64_t used, total;
     double fraction;
     if (drive->mountpoint[0] && get_usage(drive->mountpoint, &used, &total, &fraction)) {
-        char used_str[16], total_str[16];
-        ui_format_size(used, used_str, sizeof(used_str));
-        ui_format_size(total, total_str, sizeof(total_str));
-        printf("    %s%-12s%s ", GRAY, "Usage", RST);
+        ui_key("Usage", KEY_WIDTH);
         ui_bar(fraction, 20);
-        printf("  %s%s used of %s%s\n", GRAY, used_str, total_str, RST);
+        printf("  %s%s used of %s%s\n", GRAY, ui_size(used).text, ui_size(total).text, RST);
     }
 
     print_field("Model", drive->model);

@@ -335,7 +335,7 @@ src/
 ├── overwriter/       # --overwrite
 ├── clone/            # --clone
 ├── write_iso/        # --flash-iso
-├── part_table_reader/ # --part-table (MBR and GPT)
+├── ptreader/         # --part-table (MBR and GPT)
 ├── security/         # root check and confirmation prompt
 ├── ui/               # shared terminal output
 ├── Debug/            # error codes, ERR()/PERR() and the log

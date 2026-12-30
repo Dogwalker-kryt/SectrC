@@ -1,17 +1,16 @@
 #include "iso_write_ui.h"
-#include "../clone/cl_ui.h"
 #include "../disk/disk.h"
 #include "../io_stats/io_stats.h"
 #include "../security/prompt.h"
 #include "../ui/ui.h"
+#include "../ui/ui_drive.h"
+#include "../ui/ui_progress.h"
 #include <inttypes.h>
 #include <pthread.h>
 #include <stdatomic.h>
-#include <sys/param.h>
 #include <time.h>
 
-#define SIZE_STR_SIZE 16
-#define TIME_STR_SIZE 32
+#define LABEL_WIDTH 5
 #define STAT_SECTOR_SIZE 512
 #define POLL_INTERVAL_NS 200000000L
 
@@ -22,17 +21,10 @@ typedef struct {
     char stat_path[PATH_MAX];
     size_t stat_field;
     uint64_t base;
-    uint64_t total;
-    double start;
+    ui_progress_t bar;
 } iso_progress_t;
 
 static iso_progress_t progress;
-
-static double now_seconds(void) {
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    return (double)now.tv_sec + (double)now.tv_nsec / 1e9;
-}
 
 static const char *file_name(const char *path) {
     const char *slash = strrchr(path, '/');
@@ -64,49 +56,44 @@ static void *progress_loop(void *context) {
 
     while (!atomic_load(&progress.stop)) {
         uint64_t bytes = 0;
-        if (read_disk_bytes(progress.stat_path, progress.stat_field, &bytes) && bytes >= progress.base) cl_print_progress(MIN(bytes - progress.base, progress.total), progress.total, now_seconds() - progress.start);
+        if (read_disk_bytes(progress.stat_path, progress.stat_field, &bytes) && bytes >= progress.base) ui_progress_set(&progress.bar, bytes - progress.base);
         nanosleep(&interval, NULL);
     }
     return NULL;
 }
 
 void iso_print_plan(const char *iso_path, const char *disk_path, uint64_t iso_size, uint64_t disk_size) {
-    char real_disk[PATH_MAX], disk_name[DEVICE_NAME_SIZE], iso_size_str[SIZE_STR_SIZE], disk_size_str[SIZE_STR_SIZE];
+    char real_disk[PATH_MAX], disk_name[DEVICE_NAME_SIZE];
     resolve_path(disk_path, real_disk, sizeof(real_disk));
     device_basename(real_disk, disk_name, sizeof(disk_name));
-    ui_format_size(iso_size, iso_size_str, sizeof(iso_size_str));
-    ui_format_size(disk_size, disk_size_str, sizeof(disk_size_str));
 
-    printf("\n  %sWrite ISO%s  %s%s → %s%s\n\n", BOLD, RST, GRAY, file_name(iso_path), disk_name, RST);
-    printf("    %s%-4s%s  %s%s%s", GRAY, "from", RST, BOLD, file_name(iso_path), RST);
-    ui_info("%s\n", iso_size_str);
-    putc('\n', stdout);
+    ui_title("Write ISO");
+    printf("%s%s → %s%s\n\n", GRAY, file_name(iso_path), disk_name, RST);
+    ui_key("from", LABEL_WIDTH);
+    printf("%s%s%s", BOLD, file_name(iso_path), RST);
+    ui_info("%s\n\n", ui_size(iso_size).text);
 
     Vec vec;
     const bool has_vec = vec_init(&vec, 8, sizeof(drive_mt));
     const drive_mt *disk = has_vec && get_physical_disk_info(&vec) ? find_drive(&vec, real_disk) : NULL;
 
     if (disk) {
-        cl_print_side("to", "gets overwritten, everything on it is lost", YELLOW, &vec, disk, disk_size);
-        if (disk->parent[0]) printf("\n    %s%s is only a partition, most ISOs boot only from a whole disk%s\n", YELLOW, disk_name, RST);
+        ui_drive_side("to", YELLOW, "gets overwritten, everything on it is lost", &vec, disk, disk_size);
+        if (disk->parent[0]) {
+            putchar('\n');
+            ui_detail(YELLOW, "%s is only a partition, most ISOs boot only from a whole disk", disk_name);
+        }
     } else {
-        printf("    %s%-4s%s  ", GRAY, "to", RST);
+        ui_key("to", LABEL_WIDTH);
         ui_disk(disk_path);
-        ui_info("%s\n", disk_size_str);
+        ui_info("%s\n", ui_size(disk_size).text);
         printf("          %sgets overwritten, everything on it is lost%s\n", YELLOW, RST);
     }
     if (has_vec) vec_free(&vec);
 }
 
 bool iso_confirm_write(const char *iso_path, const char *disk_path, uint64_t disk_size) {
-    char size[SIZE_STR_SIZE];
-    ui_format_size(disk_size, size, sizeof(size));
-
-    return prompt_confirm("%s%s!%s write %s%s%s to %s%s%s %s(%s)%s?", BOLD, YELLOW, RST, BOLD, file_name(iso_path), RST, BOLD, disk_path, RST, GRAY, size, RST);
-}
-
-void iso_print_cancelled(void) {
-    cl_print_cancelled();
+    return prompt_confirm("write %s%s%s to %s%s%s %s(%s)%s?", BOLD, file_name(iso_path), RST, BOLD, disk_path, RST, GRAY, ui_size(disk_size).text, RST);
 }
 
 void iso_progress_start(iso_phase_t phase, const char *disk_path, uint64_t total) {
@@ -116,18 +103,17 @@ void iso_progress_start(iso_phase_t phase, const char *disk_path, uint64_t total
 
     snprintf(progress.stat_path, sizeof(progress.stat_path), "/sys/class/block/%s/stat", disk_name);
     progress.stat_field = phase == ISO_PHASE_WRITE ? sectors_written : sectors_read;
-    progress.total = total;
-    progress.start = now_seconds();
     atomic_store(&progress.stop, false);
 
-    printf("\n  %s%s%s\n", GRAY, phase == ISO_PHASE_WRITE ? "writing…" : "checking what was written…", RST);
-    fflush(stdout);
+    putchar('\n');
+    ui_note(GRAY, "%s", phase == ISO_PHASE_WRITE ? "writing…" : "checking what was written…");
+    ui_progress_start(&progress.bar, total);
 
     progress.running = read_disk_bytes(progress.stat_path, progress.stat_field, &progress.base) && pthread_create(&progress.thread, NULL, progress_loop, NULL) == 0;
 }
 
 double iso_progress_stop(bool ok) {
-    const double seconds = now_seconds() - progress.start;
+    const double seconds = ui_progress_seconds(&progress.bar);
 
     if (progress.running) {
         atomic_store(&progress.stop, true);
@@ -135,19 +121,12 @@ double iso_progress_stop(bool ok) {
         progress.running = false;
     }
 
-    if (ok) cl_print_progress(progress.total, progress.total, seconds);
-    putchar('\n');
-    fflush(stdout);
+    ui_progress_stop(&progress.bar, ok);
     return seconds;
 }
 
 void iso_print_done(const char *iso_path, const char *disk_path, uint64_t iso_size, double seconds) {
-    char size_str[SIZE_STR_SIZE], time_str[TIME_STR_SIZE], speed_str[SIZE_STR_SIZE];
-    ui_format_size(iso_size, size_str, sizeof(size_str));
-    cl_format_duration(seconds, time_str, sizeof(time_str));
-    ui_format_size(seconds > 0.0 ? (uint64_t)((double)iso_size / seconds) : iso_size, speed_str, sizeof(speed_str));
-
     putchar('\n');
-    ui_ok("%s%s%s now holds %s%s%s  %s%s in %s · %s/s%s", BOLD, disk_path, RST, BOLD, file_name(iso_path), RST, GRAY, size_str, time_str, speed_str, RST);
+    ui_ok("%s%s%s now holds %s%s%s  %s%s in %s · %s%s", BOLD, disk_path, RST, BOLD, file_name(iso_path), RST, GRAY, ui_size(iso_size).text, ui_duration(seconds).text, ui_rate(iso_size, seconds).text, RST);
     putchar('\n');
 }

@@ -3,6 +3,7 @@
 #include "../../src/defs.h"
 #include "../../src/globals.h"
 #include "../../src/ui/ui.h"
+#include "../../src/ui/ui_progress.h"
 #include "../../src/list_drives/list_drives.h"
 #include "../../src/clone/cl_ui.h"
 #include "../../src/disk_health/health_ui.h"
@@ -64,8 +65,9 @@ int main(int c, char **a) {
         cl_print_plan(&v, &d[6], &d[9], 32*GB, 64*GB); mark(700);
         cl_confirm_clone("/dev/sdb", "/dev/sdc", 64*GB); mark(1600);
         printf("y"); mark(400); printf("\n\n");
-        for (int i = 0; i <= 40; ++i) { cl_print_progress(32*GB*i/40, 32*GB, 178.0*i/40); mark(i ? 110 : 300); }
-        putchar('\n');
+        ui_progress_t bar; ui_progress_start(&bar, 32*GB); mark(300);
+        for (int i = 1; i <= 40; ++i) { bar.start -= 178.0/40; bar.last = 0; ui_progress_set(&bar, 32*GB*i/40); mark(110); }
+        ui_progress_stop(&bar, false);
         cl_print_done("/dev/sdb", "/dev/sdc", 32*GB, 64*GB, 178.0, false); mark(4500);
     }
     return 0;

@@ -2,8 +2,6 @@
 #include "../ui/ui.h"
 #include <inttypes.h>
 
-#define SIZE_STR_SIZE 16
-
 #define COL_TYPE 14
 #define COL_ID 4
 #define COL_NUM 11
@@ -111,23 +109,14 @@ static void format_gpt_name(const uint8_t *name, char *buf) {
 static void print_range(uint64_t first_sector, uint64_t sector_count) {
     const uint64_t start = first_sector * PT_SECTOR_SIZE;
     const uint64_t size = sector_count * PT_SECTOR_SIZE;
-    char start_str[SIZE_STR_SIZE], end_str[SIZE_STR_SIZE], size_str[SIZE_STR_SIZE];
-    ui_format_size(start, start_str, sizeof(start_str));
-    ui_format_size(start + size, end_str, sizeof(end_str));
-    ui_format_size(size, size_str, sizeof(size_str));
-
-    printf("%*s%*s%*s", COL_NUM, start_str, COL_NUM, end_str, COL_NUM, size_str);
-}
-
-static void print_branch(bool last) {
-    printf("    %s%s%s ", GRAY, last ? "└─" : "├─", RST);
+    printf("%*s%*s%*s", COL_NUM, ui_size(start).text, COL_NUM, ui_size(start + size).text, COL_NUM, ui_size(size).text);
 }
 
 static void print_mbr_table(const pt_t *parts, size_t count) {
-    printf("%s       %-*s %-*s%*s%*s%*s  %*s%s\n", GRAY, COL_TYPE, "TYPE", COL_ID, "ID", COL_NUM, "START", COL_NUM, "END", COL_NUM, "SIZE", COL_NUM, "SECTOR", RST);
+    ui_detail(GRAY, "   %-*s %-*s%*s%*s%*s  %*s", COL_TYPE, "TYPE", COL_ID, "ID", COL_NUM, "START", COL_NUM, "END", COL_NUM, "SIZE", COL_NUM, "SECTOR");
 
     for (size_t i = 0; i < count; ++i) {
-        print_branch(i + 1 == count);
+        ui_branch(i + 1 == count);
         ui_pad(pt_type_name(parts[i].type), COL_TYPE);
         printf(" %02x%*s", parts[i].type, COL_ID - 2, "");
         print_range(parts[i].first_sector, parts[i].sector_count);
@@ -136,13 +125,13 @@ static void print_mbr_table(const pt_t *parts, size_t count) {
 }
 
 static void print_gpt_table(const gpt_part_t *parts, size_t count) {
-    printf("%s       %-*s %-*s%*s%*s%*s%s\n", GRAY, COL_GPT_TYPE, "TYPE", COL_GPT_NAME, "NAME", COL_NUM, "START", COL_NUM, "END", COL_NUM, "SIZE", RST);
+    ui_detail(GRAY, "   %-*s %-*s%*s%*s%*s", COL_GPT_TYPE, "TYPE", COL_GPT_NAME, "NAME", COL_NUM, "START", COL_NUM, "END", COL_NUM, "SIZE");
 
     for (size_t i = 0; i < count; ++i) {
         char name[GPT_NAME_STR_SIZE];
         format_gpt_name(parts[i].name, name);
 
-        print_branch(i + 1 == count);
+        ui_branch(i + 1 == count);
         ui_pad(gpt_type_name(parts[i].type), COL_GPT_TYPE);
         putchar(' ');
         ui_pad(name[0] ? name : "-", COL_GPT_NAME);
@@ -157,7 +146,7 @@ void pt_print_table(const char *disk, const void *parts, size_t count, bool gpt)
     ui_info("%s", gpt ? "GPT" : "MBR");
     ui_info("%zu %s\n", count, count == 1 ? "partition" : "partitions");
 
-    if (count == 0) printf("    %s└─ no partitions%s\n", GRAY, RST);
+    if (count == 0) ui_detail(GRAY, "└─ no partitions");
     else if (gpt) print_gpt_table(parts, count);
     else print_mbr_table(parts, count);
     putchar('\n');

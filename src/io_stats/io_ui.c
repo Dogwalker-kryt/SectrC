@@ -1,4 +1,5 @@
 #include "io_ui.h"
+#include "../ui/ui.h"
 
 #define KEY_WIDTH 12
 
@@ -6,19 +7,12 @@ static void print_field(const char *key, const char *value) {
     const char *rest = strstr(value, " (");
     if (!rest) rest = strchr(value, ' ');
 
-    printf("    %s%-*s%s ", GRAY, KEY_WIDTH, key, RST);
-    if (!rest) {
-        printf("%s\n", value);
-        return;
-    }
-
-    if (strcmp(rest, "count") == 0) rest = " ";
-
-    printf("%.*s%s%s%s\n", (int32_t)(rest - value), value, GRAY, rest, RST);
+    if (!rest) ui_field(key, KEY_WIDTH, "%s", value);
+    else ui_field(key, KEY_WIDTH, "%.*s%s%s%s", (int32_t)(rest - value), value, GRAY, rest, RST);
 }
 
 void print_io_stats(const char *disk_name, const io_stats_fmt *fmt_stats) {
-    printf("\n  %sI/O stats%s  ", BOLD, RST);
+    ui_title("I/O stats");
     ui_disk(disk_name);
     ui_info("since boot\n");
 

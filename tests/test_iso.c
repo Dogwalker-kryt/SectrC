@@ -190,14 +190,13 @@ static void test_progress(void) {
     snprintf(progress.stat_path, sizeof(progress.stat_path), "%s", stat_file);
     progress.stat_field = sectors_written;
     progress.base = 4000 * 512;
-    progress.total = 8000 * 512;
-    progress.start = now_seconds();
     atomic_store(&progress.stop, false);
 
     capture_t capture;
     capture_start(&capture, STDOUT_FILENO);
+    ui_progress_start(&progress.bar, 8000 * 512);
     progress.running = pthread_create(&progress.thread, NULL, progress_loop, NULL) == 0;
-    usleep(300000);
+    usleep(500000);
     iso_progress_stop(false);
     char *out = capture_end(&capture);
     CHECK(strstr(out, "25%"), "the bar counts from the start value: %s", out);

@@ -1,5 +1,5 @@
 #include "hex.h"
-#include "../part_table_reader/ptreader.h"
+#include "../ptreader/ptreader.h"
 #include "../Debug/sectr_err.h"
 #include "../ui/ui.h"
 #include <inttypes.h>
