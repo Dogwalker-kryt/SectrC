@@ -274,7 +274,7 @@ static bool hex(const char *value, void *context) {
     char src[PATH_MAX];
     snprintf(src, sizeof(src), "%.*s", (int32_t)(colon - value), value);
 
-    unsigned long long offset = strtoull(colon + 1, NULL, 10);
+    unsigned long long offset = strtoull(colon + 1, NULL, 0); // 0 = takes 512 and 0x200
     
     return hex_dump(src, offset);
 }

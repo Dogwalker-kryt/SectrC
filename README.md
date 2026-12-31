@@ -34,6 +34,8 @@ It is a lightweight rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sec
 | Clone a disk or partition to an image file | `sudo sectrc --clone sdb:backup.img` | ✅ |
 | Write an ISO to a USB stick, then verify it | `sudo sectrc --flash-iso linux.iso:sdb` | ✅ |
 | Read the partition table (MBR and GPT) straight from the disk | `sudo sectrc --part-table /dev/sda` | ✅ |
+| Hex dump of 512 bytes from any place on a disk | `sudo sectrc --hex /dev/sda:512` | ✅ |
+| Measure the read and write speed of a disk | `sudo sectrc --speed /dev/sdb` | ✅ |
 | More operations from Sectr-ctl (formatting, encryption, …) | — | 🚧 planned |
 
 ## Screenshots
@@ -179,6 +181,7 @@ sectrc [options]
   --flash-iso        -iso   <iso:disk>   Write an ISO to a disk and verify it (root)
   --part-table       -pt    <disk-name>  Show the partition table of a disk (root)
   --speed            -s     <disk-name>  Measure the read and write speed of a disk (root)
+  --hex              -hx    <disk:byte>  Show 512 bytes of a disk in hex, starting at this byte (root)
 ```
 
 > [!IMPORTANT]
@@ -192,7 +195,7 @@ sectrc [options]
 
 Options with a value accept both `--opt value` and `--opt=value`.
 Options are handled from left to right, so `-y` has to come **before** the operation: `sudo ./sectrc -y -ow sdb`. Only `--quick` and `--examples` work in any place.
-You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both work). Only `--part-table` and `--speed` need the full path for now.
+You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both work). Only `--part-table`, `--speed` and `--hex` need the full path for now.
 
 ### Examples
 
@@ -217,8 +220,9 @@ sudo ./sectrc --umount /mnt/usb
 sudo ./sectrc --overwrite sdb
 sudo ./sectrc --clone sdb:sdc
 
-# Save sdb as an image file (asks first)
+# Save sdb as an image file, and write it back later (both ask first)
 sudo ./sectrc --clone sdb:backup.img
+sudo ./sectrc --flash-iso backup.img:sdb
 
 # Only make sdb look empty, takes about a second (old files can still be recovered)
 sudo ./sectrc --overwrite sdb --quick
@@ -228,6 +232,12 @@ sudo ./sectrc --flash-iso linux.iso:sdb
 
 # Show the partition table of a disk
 sudo ./sectrc --part-table /dev/nvme0n1
+
+# Show the GPT header in hex, it starts at byte 512
+sudo ./sectrc --hex /dev/nvme0n1:512
+
+# Measure how fast sdb is (asks before it tests writing)
+sudo ./sectrc --speed /dev/sdb
 
 # Show the last 20 log lines
 sudo ./sectrc -vl 20
@@ -241,7 +251,7 @@ sudo ./sectrc -vl 20
 - `--overwrite` uses the first method the device supports: secure discard, discard, then writing zeros. After a discard it reads the whole disk back, and if something isn't zero, it goes on to the next method. Writing zeros checks every 64 MiB right after writing them. A plain **discard does not guarantee** that the old data is gone; it depends on the drive.
 - `--overwrite sdb --quick` only clears the first and last 1 MiB of the disk and of every partition on it. The disk looks empty afterwards and it takes about a second, but **the old files can still be recovered**. Use it to reuse a disk, not to give it away.
 - `--clone` needs a target that is at least as big as the source. Afterwards both have the same UUIDs.
-- `--clone sdb:backup.img` creates a new image file instead, if the target ends in `.img` or `.bin`. The file gets as big as the whole disk, so that much space has to be free. An existing file is never overwritten, and only root can read the new one. SectrC can't write an image back to a disk yet.
+- `--clone sdb:backup.img` creates a new image file instead, if the target ends in `.img` or `.bin`. The file gets as big as the whole disk, so that much space has to be free. An existing file is never overwritten, and only root can read the new one. To write it back, use `--flash-iso backup.img:sdb`. That needs an image of a disk with a partition table (MBR or GPT), so it usually doesn't work for a single partition.
 - `--flash-iso` copies the ISO byte for byte onto the disk, then reads it back and compares it. It only takes ISOs with a boot sector for USB, like most Linux ISOs. Windows ISOs usually need a special tool.
 - All of them refuse devices that are mounted or otherwise in use, and they refuse to run without a terminal to ask on unless you pass `-y`.
 
@@ -290,9 +300,42 @@ Colors are turned off automatically when the output is piped or redirected, or w
     └─ Linux              root                  513 MiB    931 GiB    930 GiB
 ```
 
+For a GPT it also checks the CRC32 of the partition list. If it doesn't match, SectrC stops with an error instead of showing a broken table. Only disks with 512-byte sectors work for now.
+
+### Hex dump
+
+`sectrc --hex` shows 512 bytes of a disk, like `hexdump -C`. The number after the colon is the byte where it starts, `512` or `0x200` both work. On a disk with 512-byte sectors, 0 is the MBR and 512 is the GPT header. It only reads and never writes. This is the start of `--hex /dev/sda:512` (made-up values):
+
+```text
+00000200  45 46 49 20 50 41 52 54  00 00 01 00 5c 00 00 00  |EFI PART....\...|
+00000210  c3 ce 20 25 00 00 00 00  01 00 00 00 00 00 00 00  |.. %............|
+00000220  af 6d 70 74 00 00 00 00  22 00 00 00 00 00 00 00  |.mpt....".......|
+...
+```
+
+### Speed
+
+`sectrc --speed` reads from the disk for up to 10 seconds and shows the speed in MiB/s. It asks if it should test writing too: that test reads up to 256 MiB from the start of the disk and writes the same data back, so your files stay the same. Don't unplug the disk while it runs. With `-y` it tests writing without asking. The disk must not be in use, so unmount it first.
+
+## Config file
+
+SectrC reads **`~/.config/sectrc/config.conf`** at every start. With `sudo` it uses the file of the user who ran `sudo`. There are two settings, both are `false` by default:
+
+```ini
+# true, false, 1 or 0
+no_color = false
+no_log = false
+```
+
+They do the same as `--no-color` and `--no-log`. If the file is missing, SectrC prints a warning at every start. An empty file is enough to stop that:
+
+```sh
+mkdir -p ~/.config/sectrc && touch ~/.config/sectrc/config.conf
+```
+
 ## Logging
 
-Everything SectrC does with `sudo` is logged to **`/var/log/sectrc/log.txt`**: erasing, cloning, mounting and all errors.
+With `sudo`, SectrC keeps a log in **`/var/log/sectrc/log.txt`**: erasing, cloning, mounting and all errors.
 Only root can read or change that folder, so no other program can tamper with the log. Runs without `sudo` are not logged.
 The folder is created automatically. If the log file can't be opened, SectrC prints a warning and runs without logging.
 
@@ -311,9 +354,9 @@ You never change version numbers by hand. Versions come from **git tags**, and C
    | `feat!: …` or `BREAKING CHANGE:` in the body | major (minor while below `1.0.0`) | `v1.4.0` → `v2.0.0` |
    | anything else (`fix: …`, `refactor: …`, `spinner`, …) | patch | `v0.3.2` → `v0.3.3` |
 
-3. CI creates the tag, builds `sectrc` with that version built in, and publishes a GitHub Release with the binary and generated release notes.
+3. CI creates the tag, builds `sectrc` with that version built in, and publishes a GitHub Release with the binary, the `.deb` and generated release notes.
 
-Add `[no release]` to a commit message to push without releasing.
+To push without releasing, add `[no release]` to the message of the **last** commit you push. The workflow only looks at that one.
 
 For local builds, `make` runs `git describe` to get the version, so `sectrc --version` prints something like:
 
@@ -330,7 +373,7 @@ src/
 ├── main.c            # entry point and CLI option table
 ├── arg_parser/       # small table-driven argument parser
 ├── config/           # config file
-├── bytes/            # little endian reader and the zero check (AVX2 or scalar)
+├── bytes/            # little endian reader, CRC32 and the zero check (AVX2 or scalar)
 ├── disk/             # finding, opening and matching disks, shared by all operations
 ├── list_drives/      # --list
 ├── fingerprint/      # --fingerprint (OpenSSL SHA-256)
@@ -341,6 +384,8 @@ src/
 ├── clone/            # --clone
 ├── write_iso/        # --flash-iso
 ├── ptreader/         # --part-table (MBR and GPT)
+├── hex/              # --hex
+├── speed/            # --speed
 ├── security/         # root check and confirmation prompt
 ├── ui/               # shared terminal output
 ├── Debug/            # error codes, ERR()/PERR() and the log
@@ -350,6 +395,7 @@ src/
 tests/                # make test: one program per module, fake drives, cli_test.sh
 docs/images/          # README pictures
 scripts/screenshots/  # generates the README pictures
+scripts/build-deb.sh  # make deb
 scripts/next-version.sh
 .github/workflows/build-and-release.yml
 ```
@@ -364,7 +410,7 @@ Bug reports, ideas and code are welcome.
 
 ## Relationship to Sectr-ctl
 
-SectrC is an independent rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sectr-ctl) by the same author. It shares the goal of safer Linux disk workflows (validation, confirmations, dry runs, logging), but it was written from scratch and is **not** a fork or a drop-in replacement. Options and behavior may differ.
+SectrC is an independent rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sectr-ctl) by the same author. It shares the goal of safer Linux disk workflows (validation, confirmations, logging), but it was written from scratch and is **not** a fork or a drop-in replacement. Options and behavior may differ.
 
 The two projects have different licenses: Sectr-ctl uses **GPL-3.0**, and SectrC uses **Apache-2.0**.
 
