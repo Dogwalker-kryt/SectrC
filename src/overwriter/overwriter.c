@@ -239,7 +239,7 @@ typedef struct {
  */
 static size_t find_partitions(fd_t fd, disk_range_t ranges[GPT_MAX_PARTS]) {
     uint8_t pt_entry[PT_SIZE];
-    if (!read_pt(fd, pt_entry) || pt_entry[510] != 0x55 || pt_entry[511] != 0xAA) return 0;
+    if (!read_pt(fd, pt_entry, 0) || pt_entry[510] != 0x55 || pt_entry[511] != 0xAA) return 0;
 
     size_t count = 0;
     if (check_gpt(pt_entry)) {

@@ -34,7 +34,7 @@ static void print_hex(const uint8_t *bytes, size_t size, uint64_t offset) {
     }
 }
 
-bool hex_dump(const char *disk_name) {
+bool hex_dump(const char *disk_name, uint64_t offset) {
     const fd_t disk = open(disk_name, O_RDONLY | O_CLOEXEC);
     if (disk == -1) {
         ERR(ERRC_IOError, NULL, "Failed to open %s", disk_name);
@@ -42,13 +42,13 @@ bool hex_dump(const char *disk_name) {
     }
 
     uint8_t read_bytes[PT_SIZE];
-    if (!read_pt(disk, read_bytes)) {
+    if (!read_pt(disk, read_bytes, offset)) {
         ERR(ERRC_IOError, NULL, "Failed to read the first %d of %s", PT_SIZE, disk_name);
         close(disk);
         return false;
     }
 
     close(disk);
-    print_hex(read_bytes, sizeof(read_bytes), 0);
+    print_hex(read_bytes, sizeof(read_bytes), offset);
     return true;
 }

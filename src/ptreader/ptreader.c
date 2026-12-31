@@ -4,7 +4,15 @@
 #include "../bytes/bytes.h"
 #include "../disk/disk.h"
 #include "../security/permission.h"
+#include <sys/param.h>
 #include <errno.h>
+
+// uint8_t *read_sector(fd_t fd, uint8_t *dest, size_t size_to_read, off_t offset) {
+//     uint64_t read = 0;
+//     while (read < sector_size) {
+//         const size_t to_read = (const size_t)MIN(sector_size - read);
+//     }
+// }
 
 
 pt_t *part_table(pt_t *partition_table, const uint8_t *entry) {
@@ -17,10 +25,10 @@ pt_t *part_table(pt_t *partition_table, const uint8_t *entry) {
     return partition_table;
 }
 
-uint8_t *read_pt(fd_t fd, uint8_t *dest) {
+uint8_t *read_pt(fd_t fd, uint8_t *dest, off_t offset) {
     if (unlikely(fd < 0 || !dest)) return NULL;
 
-    const ssize_t n = pread(fd, dest, PT_SIZE, (off_t)0);
+    const ssize_t n = pread(fd, dest, PT_SIZE, offset);
     if (n != PT_SIZE) return NULL;
 
     return dest;
@@ -91,7 +99,7 @@ bool partition_table_info(const char *disk) {
 
     uint8_t pt_entry[PT_SIZE];
 
-    if (!read_pt(disk_fd, pt_entry)) {
+    if (!read_pt(disk_fd, pt_entry, 0)) {
         ERR(ERRC_IOError, NULL, "Failed to read Partition table");
         close(disk_fd);
         return false;

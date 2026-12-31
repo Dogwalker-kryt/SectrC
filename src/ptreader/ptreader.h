@@ -38,10 +38,22 @@ typedef struct {
     uint64_t sector_count;
 } gpt_partition_t;
 
+/**
+ * @brief read %sector_size with offset %offset from %fd into %dest
+ * 
+ * Caller needs to make sure that %dest is big enough for %sector_size
+ * 
+ * @param fd 
+ * @param dest 
+ * @param sector_start 
+ * @param sector_end 
+ * @return uint8_t* 
+ */
+// uint8_t *read_partiton(fd_t fd, uint8_t *dest, uint64_t sector_start, uint64_t sector_end);
 
 pt_t *part_table(pt_t *partition_table, const uint8_t *entry);
 
-uint8_t *read_pt(fd_t fd, uint8_t *dest);
+uint8_t *read_pt(fd_t fd, uint8_t *dest, off_t offset);
 
 bool check_gpt(const uint8_t *entry);
 

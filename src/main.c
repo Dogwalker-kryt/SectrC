@@ -262,7 +262,21 @@ static bool speed(const char *value, void *context) {
 
 static bool hex(const char *value, void *context) {
     (void)context;
-    return hex_dump(value);
+
+    if (!has_root_perm()) return false;
+
+    const char *colon = strchr(value, ':');
+    if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
+        ERR(ERRC_InvalidInput, NULL, "Expected <source>:<offset> like /dev/sda:0, got '%s'", value);
+        return false;
+    }
+
+    char src[PATH_MAX];
+    snprintf(src, sizeof(src), "%.*s", (int32_t)(colon - value), value);
+
+    unsigned long long offset = strtoull(colon + 1, NULL, 10);
+    
+    return hex_dump(src, offset);
 }
 
 static const args_t arg_arr[] = {
