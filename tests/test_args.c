@@ -7,25 +7,25 @@
 static char seen[SEEN_MAX][SEEN_SIZE];
 static uint32_t calls;
 
-static bool record(const char *value, void *context) {
-    if (calls < SEEN_MAX) snprintf(seen[calls], SEEN_SIZE, "%s:%s", (const char *)context, value ? value : "-");
+static bool record(const char **values, void *context) {
+    if (calls < SEEN_MAX) snprintf(seen[calls], SEEN_SIZE, "%s %s %s", (const char *)context, values[0] ? values[0] : "-", values[1] ? values[1] : "-");
     ++calls;
     return true;
 }
 
-static bool fail(const char *value, void *context) {
-    (void)value;
+static bool fail(const char **values, void *context) {
+    (void)values;
     (void)context;
     ERR(ERRC_IOError, NULL, "callback failed");
     return false;
 }
 
 static const args_t table[] = {
-    {"--flag", "-f", "a flag", NO_VALUE_NAME, ARG_REQ_NO_VALUE, record, "flag", DONT_EXIT_AFTER},
-    {"--need", "-n", "needs a value", "x", ARG_REQ_REQUIRED_VALUE, record, "need", DONT_EXIT_AFTER},
-    {"--maybe", "-m", "optional value", "x", ARG_REQ_OPTIONAL_VALUE, record, "maybe", DONT_EXIT_AFTER},
-    {"--stop", "-s", "exits after", NO_VALUE_NAME, ARG_REQ_NO_VALUE, record, "stop", EXIT_AFTER},
-    {"--fail", "-x", "callback fails", NO_VALUE_NAME, ARG_REQ_NO_VALUE, fail, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--flag", "-f", "a flag", 0, ARG_REQ_NO_VALUE, record, "flag", DONT_EXIT_AFTER},
+    {"--need", "-n", "needs a value", 1, ARG_REQ_REQUIRED_VALUE, record, "need", DONT_EXIT_AFTER},
+    {"--maybe", "-m", "optional value", 1, ARG_REQ_OPTIONAL_VALUE, record, "maybe", DONT_EXIT_AFTER},
+    {"--stop", "-s", "exits after", 0, ARG_REQ_NO_VALUE, record, "stop", EXIT_AFTER},
+    {"--fail", "-x", "callback fails", 0, ARG_REQ_NO_VALUE, fail, NO_CONTEXT, DONT_EXIT_AFTER},
 };
 
 #define PARSE(...) parse((char *[]){"ox", __VA_ARGS__}, (int)(sizeof((char *[]){"ox", __VA_ARGS__}) / sizeof(char *)))
