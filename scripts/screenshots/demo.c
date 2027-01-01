@@ -61,7 +61,7 @@ int main(int c, char **a) {
         print_io_stats("nvme0n1", &f);
     }
     if (!strcmp(a[1], "clone")) {
-        type("sudo sectrc --clone sdb:sdc");
+        type("sudo sectrc --clone sdb sdc");
         cl_print_plan(&v, &d[6], &d[9], 32*GB, 64*GB); mark(700);
         cl_confirm_clone("/dev/sdb", "/dev/sdc", 64*GB); mark(1600);
         printf("y"); mark(400); printf("\n\n");

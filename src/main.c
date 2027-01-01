@@ -106,7 +106,7 @@ static bool abstract_view_logs(const char **values, void *context) {
     (void)context;
     size_t line_count = 0;
 
-    if (values) {
+    if (values[0]) {
         for (const char *digit = values[0]; *digit; ++digit) {
             if (*digit < '0' || *digit > '9') {
                 ERR(ERRC_InvalidInput, NULL, "Expected a non-negative line count, got '%s'", values[0]);

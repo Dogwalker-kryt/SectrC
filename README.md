@@ -27,14 +27,14 @@ It is a lightweight rewrite of [Sectr-ctl](https://github.com/Dogwalker-kryt/Sec
 | Built-in log viewer and log cleaner | `sudo sectrc --view-logs`, `sudo sectrc --clear-logs` | ✅ |
 | I/O statistics of a disk or partition since boot | `sectrc --info sda` | ✅ |
 | SMART health of SATA and NVMe disks, with a verdict | `sudo sectrc --health nvme0n1` | ✅ |
-| Mount and unmount a partition | `sudo sectrc --mount sdb1:/mnt/usb`, `sudo sectrc --umount /mnt/usb` | ✅ |
+| Mount and unmount a partition | `sudo sectrc --mount sdb1 /mnt/usb`, `sudo sectrc --umount /mnt/usb` | ✅ |
 | Erase a disk or partition (secure discard, discard or zero fill) and check that it is really zero | `sudo sectrc --overwrite sdb` | ✅ |
 | Quick erase: only the partition table and the filesystems | `sudo sectrc --overwrite sdb --quick` | ✅ |
-| Clone a disk or partition onto another one | `sudo sectrc --clone sdb:sdc` | ✅ |
-| Clone a disk or partition to an image file | `sudo sectrc --clone sdb:backup.img` | ✅ |
-| Write an ISO to a USB stick, then verify it | `sudo sectrc --flash-iso linux.iso:sdb` | ✅ |
+| Clone a disk or partition onto another one | `sudo sectrc --clone sdb sdc` | ✅ |
+| Clone a disk or partition to an image file | `sudo sectrc --clone sdb backup.img` | ✅ |
+| Write an ISO to a USB stick, then verify it | `sudo sectrc --flash-iso linux.iso sdb` | ✅ |
 | Read the partition table (MBR and GPT) straight from the disk | `sudo sectrc --part-table /dev/sda` | ✅ |
-| Hex dump of 512 bytes from any place on a disk | `sudo sectrc --hex /dev/sda:512` | ✅ |
+| Hex dump of 512 bytes from any place on a disk | `sudo sectrc --hex /dev/sda 512` | ✅ |
 | Measure the read and write speed of a disk | `sudo sectrc --speed /dev/sdb` | ✅ |
 | More operations from Sectr-ctl (formatting, encryption, …) | — | 🚧 planned |
 
@@ -159,29 +159,29 @@ make sectrc     # builds ./sectrc
 ```text
 sectrc [options]
 
-  --help             -h                  Show the help message
-  --version          -v                  Show the current version
-  --no-color         -nc                 Disable colored output
-  --no-log           -nl                 Disable logging
-  --stand-alone      -sa                 Disable config loading and logging (must be the first argument)
-  --no-config        -ncfg               Disable config loading (must be the first argument)
-  --no-confirm       -y                  Skip the "are you sure" questions
-  --quick            -qk                 With --overwrite: only clear the partition table and the filesystems
-  --examples         -e                  Show the help with examples (-h -e)
-  --view-logs        -vl    [lines]      Show the log, all lines or the last N (root)
-  --clear-logs       -cl                 Clear the log file (root)
-  --list             -l     [disk-name]  List disks, or only one disk / partition
-  --fingerprint      -fp    <disk-name>  Show a SHA-256 fingerprint of a drive
-  --info             -i     <disk-name>  Show I/O statistics since boot
-  --health           -hl    <disk-name>  Show SMART health of a SATA or NVMe disk (root)
-  --mount            -mnt   <disk:dest>  Mount a partition at a folder (root)
-  --umount           -umnt  <path>       Unmount a folder (root)
-  --overwrite        -ow    <disk-name>  Erase all data on a disk or partition (root)
-  --clone            -cp    <src:dest>   Copy a disk or partition onto another one, or to a new .img file (root)
-  --flash-iso        -iso   <iso:disk>   Write an ISO to a disk and verify it (root)
-  --part-table       -pt    <disk-name>  Show the partition table of a disk (root)
-  --speed            -s     <disk-name>  Measure the read and write speed of a disk (root)
-  --hex              -hx    <disk:byte>  Show 512 bytes of a disk in hex, starting at this byte (root)
+  --help             -h                    Show the help message
+  --version          -v                    Show the current version
+  --no-color         -nc                   Disable colored output
+  --no-log           -nl                   Disable logging
+  --stand-alone      -sa                   Disable config loading and logging (must be the first argument)
+  --no-config        -ncfg                 Disable config loading (must be the first argument)
+  --no-confirm       -y                    Skip the "are you sure" questions
+  --quick            -qk                   With --overwrite: only clear the partition table and the filesystems
+  --examples         -e                    Show the help with examples (-h -e)
+  --view-logs        -vl    [lines]        Show the log, all lines or the last N (root)
+  --clear-logs       -cl                   Clear the log file (root)
+  --list             -l     [disk-name]    List disks, or only one disk / partition
+  --fingerprint      -fp    <disk-name>    Show a SHA-256 fingerprint of a drive
+  --info             -i     <disk-name>    Show I/O statistics since boot
+  --health           -hl    <disk-name>    Show SMART health of a SATA or NVMe disk (root)
+  --mount            -mnt   <disk> <dest>  Mount a partition at a folder (root)
+  --umount           -umnt  <path>         Unmount a folder (root)
+  --overwrite        -ow    <disk-name>    Erase all data on a disk or partition (root)
+  --clone            -cp    <src> <dest>   Copy a disk or partition onto another one, or to a new .img file (root)
+  --flash-iso        -iso   <iso> <disk>   Write an ISO to a disk and verify it (root)
+  --part-table       -pt    <disk-name>    Show the partition table of a disk (root)
+  --speed            -s     <disk-name>    Measure the read and write speed of a disk (root)
+  --hex              -hx    <disk> [byte]  Show 512 bytes of a disk in hex, from byte 0 or from this byte (root)
 ```
 
 > [!IMPORTANT]
@@ -193,7 +193,9 @@ sectrc [options]
 > sectrc --list -sa        # does NOT work: the config is still loaded
 > ```
 
-Options with a value accept both `--opt value` and `--opt=value`.
+Values come after the option, separated by spaces. `<value>` is required, `[value]` is optional.
+With two values the order matters: `--clone sdb sdc` copies `sdb` onto `sdc` and replaces what was on `sdc`.
+A single value can also be written with `=`: `--list=sda`.
 Options are handled from left to right, so `-y` has to come **before** the operation: `sudo ./sectrc -y -ow sdb`. Only `--quick` and `--examples` work in any place.
 You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both work). Only `--part-table`, `--speed` and `--hex` need the full path for now.
 
@@ -213,28 +215,28 @@ You can give device names with or without `/dev/` (`sda1` and `/dev/sda1` both w
 sudo ./sectrc --health nvme0n1
 
 # Mount a USB stick and unmount it again
-sudo ./sectrc --mount sdb1:/mnt/usb
+sudo ./sectrc --mount sdb1 /mnt/usb
 sudo ./sectrc --umount /mnt/usb
 
 # Erase sdb, or clone sdb onto sdc (both ask first)
 sudo ./sectrc --overwrite sdb
-sudo ./sectrc --clone sdb:sdc
+sudo ./sectrc --clone sdb sdc
 
 # Save sdb as an image file, and write it back later (both ask first)
-sudo ./sectrc --clone sdb:backup.img
-sudo ./sectrc --flash-iso backup.img:sdb
+sudo ./sectrc --clone sdb backup.img
+sudo ./sectrc --flash-iso backup.img sdb
 
 # Only make sdb look empty, takes about a second (old files can still be recovered)
 sudo ./sectrc --overwrite sdb --quick
 
 # Write an ISO to a USB stick (asks first)
-sudo ./sectrc --flash-iso linux.iso:sdb
+sudo ./sectrc --flash-iso linux.iso sdb
 
 # Show the partition table of a disk
 sudo ./sectrc --part-table /dev/nvme0n1
 
 # Show the GPT header in hex, it starts at byte 512
-sudo ./sectrc --hex /dev/nvme0n1:512
+sudo ./sectrc --hex /dev/nvme0n1 512
 
 # Measure how fast sdb is (asks before it tests writing)
 sudo ./sectrc --speed /dev/sdb
@@ -251,7 +253,7 @@ sudo ./sectrc -vl 20
 - `--overwrite` uses the first method the device supports: secure discard, discard, then writing zeros. After a discard it reads the whole disk back, and if something isn't zero, it goes on to the next method. Writing zeros checks every 64 MiB right after writing them. A plain **discard does not guarantee** that the old data is gone; it depends on the drive.
 - `--overwrite sdb --quick` only clears the first and last 1 MiB of the disk and of every partition on it. The disk looks empty afterwards and it takes about a second, but **the old files can still be recovered**. Use it to reuse a disk, not to give it away.
 - `--clone` needs a target that is at least as big as the source. Afterwards both have the same UUIDs.
-- `--clone sdb:backup.img` creates a new image file instead, if the target ends in `.img` or `.bin`. The file gets as big as the whole disk, so that much space has to be free. An existing file is never overwritten, and only root can read the new one. To write it back, use `--flash-iso backup.img:sdb`. That needs an image of a disk with a partition table (MBR or GPT), so it usually doesn't work for a single partition.
+- `--clone sdb backup.img` creates a new image file instead, if the target ends in `.img` or `.bin`. The file gets as big as the whole disk, so that much space has to be free. An existing file is never overwritten, and only root can read the new one. To write it back, use `--flash-iso backup.img sdb`. That needs an image of a disk with a partition table (MBR or GPT), so it usually doesn't work for a single partition.
 - `--flash-iso` copies the ISO byte for byte onto the disk, then reads it back and compares it. It only takes ISOs with a boot sector for USB, like most Linux ISOs. Windows ISOs usually need a special tool.
 - All of them refuse devices that are mounted or otherwise in use, and they refuse to run without a terminal to ask on unless you pass `-y`.
 
@@ -304,7 +306,7 @@ For a GPT it also checks the CRC32 of the partition list. If it doesn't match, S
 
 ### Hex dump
 
-`sectrc --hex` shows 512 bytes of a disk, like `hexdump -C`. The number after the colon is the byte where it starts, `512` or `0x200` both work. On a disk with 512-byte sectors, 0 is the MBR and 512 is the GPT header. It only reads and never writes. This is the start of `--hex /dev/sda:512` (made-up values):
+`sectrc --hex` shows 512 bytes of a disk, like `hexdump -C`. The number after the disk is the byte where it starts, `512` or `0x200` both work. Without a number it starts at byte 0. On a disk with 512-byte sectors, 0 is the MBR and 512 is the GPT header. It only reads and never writes. This is the start of `--hex /dev/sda 512` (made-up values):
 
 ```text
 00000200  45 46 49 20 50 41 52 54  00 00 01 00 5c 00 00 00  |EFI PART....\...|

@@ -55,7 +55,7 @@ uint8_t parse_args(int argc, char *const argv[], const args_t *arg_arr, size_t a
 
 
         const char *value = equals ? equals + 1 : NULL;
-        const char *values[CURRENT_MAX_ARG_VALUES_PER_OP] = {NULL, NULL};
+        const char *values[CURRENT_MAX_ARG_VALUES_PER_OP] = {value, NULL};
         if (equals && arg->value_mode == ARG_REQ_NO_VALUE) {
             return set_parse_error("Option does not take a value: '%s'", token);
         }
@@ -88,6 +88,8 @@ uint8_t parse_args(int argc, char *const argv[], const args_t *arg_arr, size_t a
 
             if (!values[0]) return set_parse_error("Missing value for option: '%s'", token);
         }
+
+        if (arg->value_mode == ARG_REQ_REQUIRED_VALUE && !values[arg->value_count - 1]) return set_parse_error("Missing value for option: '%s'", token);
 
         if (arg->operation && !arg->operation(values, arg->context)) {
             return UINT8_MAX;
