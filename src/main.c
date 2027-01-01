@@ -61,8 +61,8 @@ static void print_examples(void) {
     print_example("-vl 20", "last 20 log lines (needs sudo)");
 }
 
-static bool handle_help(const char *value, void *context) {
-    (void)value;
+static bool handle_help(const char **values, void *context) {
+    (void)values;
     const help_context_t *help = (const help_context_t *)context;
 
     ui_banner();
@@ -77,8 +77,8 @@ static bool handle_help(const char *value, void *context) {
 
         char short_name[16], value_name[32] = "";
         snprintf(short_name, sizeof(short_name), "%s,", arg->short_arg);
-        if (arg->value_mode == ARG_REQ_REQUIRED_VALUE) snprintf(value_name, sizeof(value_name), "<%s>", arg->value_name ? arg->value_name : "value");
-        else if (arg->value_mode == ARG_REQ_OPTIONAL_VALUE) snprintf(value_name, sizeof(value_name), "[%s]", arg->value_name ? arg->value_name : "value");
+        if (arg->value_mode == ARG_REQ_REQUIRED_VALUE) snprintf(value_name, sizeof(value_name), "<%s>", "value");
+        else if (arg->value_mode == ARG_REQ_OPTIONAL_VALUE) snprintf(value_name, sizeof(value_name), "[%s]", "value");
 
         printf("    %s%-6s %-17s%s %s%-11s%s  %s\n", CYAN, short_name, arg->long_arg, RST, GRAY, value_name, RST, arg->description ? arg->description : "");
     }
@@ -95,31 +95,31 @@ static bool handle_help(const char *value, void *context) {
     return true;
 }
 
-static bool print_version(const char *value, void *context) {
-    (void)value;
+static bool print_version(const char **values, void *context) {
+    (void)values;
     (void)context;
     printf("%sSectrC%s%s %s%s\n", BOLD, RST, GRAY, SECTRC_VERSION, RST);
     return true;
 }
 
-static bool abstract_view_logs(const char *value, void *context) {
+static bool abstract_view_logs(const char **values, void *context) {
     (void)context;
     size_t line_count = 0;
 
-    if (value) {
-        for (const char *digit = value; *digit; ++digit) {
+    if (values) {
+        for (const char *digit = values[0]; *digit; ++digit) {
             if (*digit < '0' || *digit > '9') {
-                ERR(ERRC_InvalidInput, NULL, "Expected a non-negative line count, got '%s'", value);
+                ERR(ERRC_InvalidInput, NULL, "Expected a non-negative line count, got '%s'", values[0]);
                 return false;
             }
         }
 
         char *end = NULL;
         errno = 0;
-        unsigned long long parsed = strtoull(value, &end, 10);
+        unsigned long long parsed = strtoull(values[0], &end, 10);
         
-        if (unlikely(errno == ERANGE || end == value || *end != '\0')) {
-            ERR(ERRC_InvalidInput, NULL, "Expected a non-negative line count, got '%s'", value);
+        if (unlikely(errno == ERANGE || end == values[0] || *end != '\0')) {
+            ERR(ERRC_InvalidInput, NULL, "Expected a non-negative line count, got '%s'", values[0]);
             return false;
         }
         
@@ -129,11 +129,11 @@ static bool abstract_view_logs(const char *value, void *context) {
     return view_logs(line_count);
 }
 
-static bool clean_logs(const char *value, void *context) {
-    return clear_logs(value, context);
+static bool clean_logs(const char **values, void *context) {
+    return clear_logs(values[0], context);
 }
 
-static bool list_drives(const char *value, void *context) {
+static bool list_drives(const char **values, void *context) {
     (void)context;
 
     Vec vec;
@@ -144,165 +144,135 @@ static bool list_drives(const char *value, void *context) {
         return false;
     }
 
-    bool found = print_disk_infos((const drive_mt*)vec.data, vec.element_count, value);
+    bool found = print_disk_infos((const drive_mt*)vec.data, vec.element_count, values[0]);
 
     vec_free(&vec);
-    if (!found && value) {
-        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition matched '%s'", value);
+    if (!found && values) {
+        ERR(ERRC_DeviceNotFound, NULL, "No disk or partition matched '%s'", values[0]);
         return false;
     }
 
     return true;
 }
 
-static bool fingerprint(const char *value, void *context) {
+static bool fingerprint(const char **values, void *context) {
     (void)context;
 
     char hash[FINGERPRINT_SHA256_HEX_SIZE + 1];
-    if (unlikely(!fingerprint_disk(value, hash))) return false;
+    if (unlikely(!fingerprint_disk(values[0], hash))) return false;
 
     ui_title("Fingerprint");
-    ui_disk(value);
+    ui_disk(values[0]);
     printf("\n    %sSHA-256%s  %s\n\n", GRAY, RST, hash);
     return true;
 }
 
-static bool overwrite(const char *value, void *context) {
+static bool overwrite(const char **values, void *context) {
     (void)context;
 
     if (!has_root_perm()) return false;
     
-    return disk_overwrite(value);
+    return disk_overwrite(values[0]);
 }
 
-static bool clone_drive(const char *value, void *context) {
+static bool clone_drive(const char **values, void *context) {
     (void)context;
 
     if (!has_root_perm()) return false;
 
-    const char *colon = strchr(value, ':');
-    if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
-        ERR(ERRC_InvalidInput, NULL, "Expected <source>:<target> like sda:sdb, got '%s'", value);
-        return false;
-    }
-
-    char src[PATH_MAX];
-    snprintf(src, sizeof(src), "%.*s", (int32_t)(colon - value), value);
-    return disk_clone(colon + 1, src);
+    return disk_clone(values[1], values[0]);
 }
 
-static bool io_info(const char *value, void *context) {
+static bool io_info(const char **values, void *context) {
     (void)context;
-    return io_statistics(value);
+    return io_statistics(values[0]);
 }
 
-static bool health_info(const char *value, void *context) {
+static bool health_info(const char **values, void *context) {
     (void)context;
     
     if (!has_root_perm()) return false;
     
-    return disk_health(value);
+    return disk_health(values[0]);
 }
 
-static bool mount(const char *value, void *context) {
+static bool mount(const char **values, void *context) {
     (void)context;
 
     if (!has_root_perm()) return false;
 
-    const char *colon = strchr(value, ':');
-    if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
-        ERR(ERRC_InvalidInput, NULL, "Expected <source>:<target> like sda:/mnt/sda, got '%s'", value);
-        return false;
-    }
-
-    char src[PATH_MAX];
-    snprintf(src, sizeof(src), "%.*s", (int32_t)(colon - value), value);
-    return disk_mount(src, colon + 1);
+    return disk_mount(values[0], values[1]);
 }
 
-static bool unmount(const char *value, void *context) {
+static bool unmount(const char **values, void *context) {
     (void)context;
 
     if (!has_root_perm()) return false;
     
-    return disk_unmount(value);
+    return disk_unmount(values[0]);
 }
 
-static bool iso_to_disk(const char *value, void *context) {
+static bool iso_to_disk(const char **values, void *context) {
     (void)context;
 
     if (!has_root_perm()) return false;
 
-    const char *colon = strchr(value, ':');
-    if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
-        ERR(ERRC_InvalidInput, NULL, "Expected <iso>:<target> like /installer.iso:sdc, got '%s'", value);
-        return false;
-    }
-
-    char src[PATH_MAX];
-    snprintf(src, sizeof(src), "%.*s", (int32_t)(colon - value), value);
-    return iso_flasher(src, colon + 1);
+    return iso_flasher(values[0], values[1]);
 }
 
-static bool pt_read(const char *value, void *context) {
+static bool pt_read(const char **values, void *context) {
     (void)context;
 
     if (!has_root_perm()) return false;
 
-    return partition_table_info(value);
+    return partition_table_info(values[0]);
 }
 
-static bool speed(const char *value, void *context) {
+static bool speed(const char **values, void *context) {
     (void)context;
 
     if (!has_root_perm()) return false;
 
-    return disk_speed(value);
+    return disk_speed(values[0]);
 }
 
-static bool hex(const char *value, void *context) {
+static bool hex(const char **values, void *context) {
     (void)context;
 
     if (!has_root_perm()) return false;
 
-    const char *colon = strchr(value, ':');
-    if (!colon || colon == value || colon[1] == '\0' || strchr(colon + 1, ':')) {
-        ERR(ERRC_InvalidInput, NULL, "Expected <source>:<offset> like /dev/sda:0, got '%s'", value);
-        return false;
-    }
+    unsigned long long offset = 0;
+    if (!(!values[1])) {
+        offset = strtoull(values[1], NULL, 0);
+    } 
 
-    char src[PATH_MAX];
-    snprintf(src, sizeof(src), "%.*s", (int32_t)(colon - value), value);
-
-    unsigned long long offset = strtoull(colon + 1, NULL, 0);
-    
-    return hex_dump(src, offset);
+    return hex_dump(values[0], offset);
 }
 
 static const args_t arg_arr[] = {
-    {"--help", "-h", "Show this help message", NO_VALUE_NAME, ARG_REQ_NO_VALUE, handle_help, &help_context, EXIT_AFTER},
-    {"--version", "-v", "Show the current version", NO_VALUE_NAME, ARG_REQ_NO_VALUE, print_version, NO_CONTEXT, EXIT_AFTER},
-    {"--no-color", "-nc", "Disable colored output", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_no_color_true, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--no-log", "-nl", "Disables logging", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_nolog_true, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--stand-alone", "-sa", "Disables config loading and logging", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_standalone_true, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--no-config", "-ncfg", "Disables config loading", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_no_config_true, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--no-confirm", "-y", "Bypass 'are you sure' questions", NO_VALUE_NAME, ARG_REQ_NO_VALUE, set_bypass_security_code_true, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--examples", "-e", "Show the help with examples (-h -e)", NO_VALUE_NAME, ARG_REQ_NO_VALUE, NULL, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--quick", "-qk", "Only clear partition table and filesystems (-ow sdb -qk)", NO_VALUE_NAME, ARG_REQ_NO_VALUE, NULL, NO_CONTEXT, DONT_EXIT_AFTER},
-    {"--view-logs", "-vl", "View log messages (default: all)", "lines", ARG_REQ_OPTIONAL_VALUE, abstract_view_logs, NO_CONTEXT, EXIT_AFTER},
-    {"--clear-logs", "-cl", "Clear the log file", NO_VALUE_NAME, ARG_REQ_NO_VALUE, clean_logs, NO_CONTEXT, EXIT_AFTER},
-    {"--list", "-l", "List disks, optionally filtered by disk or partition name", "disk-name", ARG_REQ_OPTIONAL_VALUE, list_drives, NO_CONTEXT, EXIT_AFTER},
-    {"--fingerprint", "-fp", "Show custom sha256 fingerprint of a drive", "disk-name", ARG_REQ_REQUIRED_VALUE, fingerprint, NO_CONTEXT, EXIT_AFTER},
-    {"--overwrite", "-ow", "Erase all data on a disk or partition (asks first)", "disk-name", ARG_REQ_REQUIRED_VALUE, overwrite, NO_CONTEXT, EXIT_AFTER},
-    {"--clone", "-cp", "Copy a disk or partition onto another one (asks first)", "src:dest", ARG_REQ_REQUIRED_VALUE, clone_drive, NO_CONTEXT, EXIT_AFTER},
-    {"--info", "-i", "Show I/O stats of a disk or partition since boot", "disk-name", ARG_REQ_REQUIRED_VALUE, io_info, NO_CONTEXT, EXIT_AFTER},
-    {"--health", "-hl", "Show SMART health of a SATA or NVMe disk", "disk-name", ARG_REQ_REQUIRED_VALUE, health_info, NO_CONTEXT, EXIT_AFTER},
-    {"--mount", "-mnt", "Mount a disk", "disk:dest", ARG_REQ_REQUIRED_VALUE, mount, NO_CONTEXT, EXIT_AFTER},
-    {"--umount", "-umnt", "Unmount a path", "path", ARG_REQ_REQUIRED_VALUE, unmount, NO_CONTEXT, EXIT_AFTER},
-    {"--flash-iso", "-iso", "Write an iso disk/usb", "iso:disk", ARG_REQ_REQUIRED_VALUE, iso_to_disk, NO_CONTEXT, EXIT_AFTER},
-    {"--part-table", "-pt", "View info about the Partition table", "disk-name", ARG_REQ_REQUIRED_VALUE, pt_read, NO_CONTEXT, EXIT_AFTER},
-    {"--speed", "-s", "Measure the read and write speed of a disk", "disk-name", ARG_REQ_REQUIRED_VALUE, speed, NO_CONTEXT, EXIT_AFTER},
-    {"--hex", "-hx", "Show the first 512 bytes of a disk in hex", "disk-name", ARG_REQ_REQUIRED_VALUE, hex, NO_CONTEXT, EXIT_AFTER},
+    {"--help", "-h", "Show this help message", 0, ARG_REQ_NO_VALUE, handle_help, &help_context, EXIT_AFTER},
+    {"--version", "-v", "Show the current version", 0, ARG_REQ_NO_VALUE, print_version, NO_CONTEXT, EXIT_AFTER},
+    {"--no-color", "-nc", "Disable colored output", 0, ARG_REQ_NO_VALUE, set_no_color_true, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--no-log", "-nl", "Disables logging", 0, ARG_REQ_NO_VALUE, set_nolog_true, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--stand-alone", "-sa", "Disables config loading and logging", 0, ARG_REQ_NO_VALUE, set_standalone_true, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--no-config", "-ncfg", "Disables config loading", 0, ARG_REQ_NO_VALUE, set_no_config_true, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--no-confirm", "-y", "Bypass 'are you sure' questions", 0, ARG_REQ_NO_VALUE, set_bypass_security_code_true, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--examples", "-e", "Show the help with examples (-h -e)", 0, ARG_REQ_NO_VALUE, NULL, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--quick", "-qk", "Only clear partition table and filesystems (-ow sdb -qk)", 0, ARG_REQ_NO_VALUE, NULL, NO_CONTEXT, DONT_EXIT_AFTER},
+    {"--view-logs", "-vl", "View log messages (default: all)", 1, ARG_REQ_OPTIONAL_VALUE, abstract_view_logs, NO_CONTEXT, EXIT_AFTER},
+    {"--clear-logs", "-cl", "Clear the log file", 0, ARG_REQ_NO_VALUE, clean_logs, NO_CONTEXT, EXIT_AFTER},
+    {"--list", "-l", "List disks, optionally filtered by disk or partition name", 1, ARG_REQ_OPTIONAL_VALUE, list_drives, NO_CONTEXT, EXIT_AFTER},
+    {"--fingerprint", "-fp", "Show custom sha256 fingerprint of a drive", 1, ARG_REQ_REQUIRED_VALUE, fingerprint, NO_CONTEXT, EXIT_AFTER},
+    {"--overwrite", "-ow", "Erase all data on a disk or partition (asks first)", 1, ARG_REQ_REQUIRED_VALUE, overwrite, NO_CONTEXT, EXIT_AFTER},
+    {"--clone", "-cp", "Copy a disk or partition onto another one (asks first)", 2, ARG_REQ_REQUIRED_VALUE, clone_drive, NO_CONTEXT, EXIT_AFTER},
+    {"--info", "-i", "Show I/O stats of a disk or partition since boot", 1, ARG_REQ_REQUIRED_VALUE, io_info, NO_CONTEXT, EXIT_AFTER},
+    {"--health", "-hl", "Show SMART health of a SATA or NVMe disk", 1, ARG_REQ_REQUIRED_VALUE, health_info, NO_CONTEXT, EXIT_AFTER},
+    {"--mount", "-mnt", "Mount a disk", 2, ARG_REQ_REQUIRED_VALUE,  mount, NO_CONTEXT, EXIT_AFTER},
+    {"--umount", "-umnt", "Unmount a path", 1, ARG_REQ_REQUIRED_VALUE, unmount, NO_CONTEXT, EXIT_AFTER},
+    {"--flash-iso", "-iso", "Write an iso disk/usb", 2, ARG_REQ_REQUIRED_VALUE, iso_to_disk, NO_CONTEXT, EXIT_AFTER},
+    {"--part-table", "-pt", "View info about the Partition table", 1, ARG_REQ_REQUIRED_VALUE, pt_read, NO_CONTEXT, EXIT_AFTER},
+    {"--speed", "-s", "Measure the read and write speed of a disk", 1, ARG_REQ_REQUIRED_VALUE, speed, NO_CONTEXT, EXIT_AFTER},
+    {"--hex", "-hx", "Show the first 512 bytes of a disk in hex", 2, ARG_REQ_2nd_OPTIONAL_VALUE, hex, NO_CONTEXT, EXIT_AFTER},
 };
 
 int main(int argc, char **argv) {

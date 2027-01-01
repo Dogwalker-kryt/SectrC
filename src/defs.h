@@ -57,6 +57,6 @@ typedef unsigned long __lu;
 
 #define ARRAY_COUNT(arr) (sizeof(arr) / sizeof((arr)[0]))
 
-typedef bool (*arg_fn)(const char *value, void *context);
+typedef bool (*arg_fn)(const char **values, void *context);
 
 #define CLEAR_BUFFER(_buffer) memset(_buffer, '\0', sizeof(_buffer))

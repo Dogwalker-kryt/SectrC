@@ -45,12 +45,12 @@ __always_inline void set_globals(void) {
 
 void free_globals(void);
 
-bool set_nolog_true(const char *value, void *context);
+bool set_nolog_true(const char **values, void *context);
 
-bool set_no_color_true(const char *value, void *context);
+bool set_no_color_true(const char **values, void *context);
 
-bool set_standalone_true(const char *value, void *context);
+bool set_standalone_true(const char **values, void *context);
 
-bool set_no_config_true(const char *value, void *context);
+bool set_no_config_true(const char **values, void *context);
 
-bool set_bypass_security_code_true(const char *value, void *context);
+bool set_bypass_security_code_true(const char **values, void *context);

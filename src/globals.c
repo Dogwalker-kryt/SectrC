@@ -67,22 +67,22 @@ void free_globals(void) {
 }
 
 
-bool set_nolog_true(const char *value, void *context) {
-    (void)value;
+bool set_nolog_true(const char **values, void *context) {
+    (void)values;
     (void)context;
     globals.no_log = true;
     return true; 
 }
 
-bool set_no_color_true(const char *value, void *context) {
-    (void)value;
+bool set_no_color_true(const char **values, void *context) {
+    (void)values;
     (void)context;
     globals.no_color = true;
     return true;
 }
 
-bool set_standalone_true(const char *value, void *context) {
-    (void)value;
+bool set_standalone_true(const char **values, void *context) {
+    (void)values;
     (void)context;
     globals.stand_alone = true;
     globals.no_log = true;
@@ -94,16 +94,16 @@ bool set_standalone_true(const char *value, void *context) {
     return true;
 }
 
-bool set_no_config_true(const char *value, void *context) {
-    (void)value;
+bool set_no_config_true(const char **values, void *context) {
+    (void)values;
     (void)context;
     free(globals.config_path.path);
     globals.config_path.path = NULL;
     return true;
 }
 
-bool set_bypass_security_code_true(const char *value, void *context) {
-    (void)value;
+bool set_bypass_security_code_true(const char **values, void *context) {
+    (void)values;
     (void)context;
     globals.bypass_security_code = true;
     return true;

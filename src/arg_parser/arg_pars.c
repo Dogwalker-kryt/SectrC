@@ -1,4 +1,5 @@
 #include "arg_pars.h"
+#include "sys/param.h"
 
 static const args_t *find_arg(const char *token, size_t name_length, const args_t *arg_arr, size_t arg_count) {
     for (size_t i = 0; i < arg_count; ++i) {
@@ -52,7 +53,9 @@ uint8_t parse_args(int argc, char *const argv[], const args_t *arg_arr, size_t a
             return set_parse_error("Unknown option: '%s'", token);
         }
 
+
         const char *value = equals ? equals + 1 : NULL;
+        const char *values[CURRENT_MAX_ARG_VALUES_PER_OP] = {NULL, NULL};
         if (equals && arg->value_mode == ARG_REQ_NO_VALUE) {
             return set_parse_error("Option does not take a value: '%s'", token);
         }
@@ -66,13 +69,27 @@ uint8_t parse_args(int argc, char *const argv[], const args_t *arg_arr, size_t a
                 return set_parse_error("Missing value for option: '%s'", token);
             }
 
-            value = argv[++i];
+            for (int j = 0; j < (int)MIN(arg->value_count, CURRENT_MAX_ARG_VALUES_PER_OP); ++j) {
+                values[j] = argv[++i];
+            }
 
         } else if (arg->value_mode == ARG_REQ_OPTIONAL_VALUE && !value && i + 1 < argc && !looks_like_option(argv[i + 1])) {
-            value = argv[++i];
+
+            for (int j = 0; j < (int)MIN(arg->value_count, CURRENT_MAX_ARG_VALUES_PER_OP); ++j) {
+                values[j] = argv[++i + j];
+            }
+            
+        } else if (arg->value_mode == ARG_REQ_2nd_OPTIONAL_VALUE) {
+
+            for (int j = 0; j < (int)MIN(arg->value_count, CURRENT_MAX_ARG_VALUES_PER_OP); ++j) {
+                if (i + 1 >= argc || looks_like_option(argv[i + 1])) break;
+                values[j] = argv[++i];
+            }
+
+            if (!values[0]) return set_parse_error("Missing value for option: '%s'", token);
         }
 
-        if (arg->operation && !arg->operation(value, arg->context)) {
+        if (arg->operation && !arg->operation(values, arg->context)) {
             return UINT8_MAX;
         }
         if (arg->exit_after) {

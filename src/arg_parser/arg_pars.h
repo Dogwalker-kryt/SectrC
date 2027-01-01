@@ -3,10 +3,13 @@
 #include "../defs.h"
 #include "../Debug/sectr_err.h"
 
+#define CURRENT_MAX_ARG_VALUES_PER_OP 2
+
 typedef enum {
     ARG_REQ_NO_VALUE = 0,
     ARG_REQ_REQUIRED_VALUE = 1,
     ARG_REQ_OPTIONAL_VALUE = 2,
+    ARG_REQ_2nd_OPTIONAL_VALUE = 3,
 } arg_reqs_t;
 
 #define EXIT_AFTER true
@@ -20,7 +23,7 @@ typedef struct args_t {
 
     const char *description;
 
-    const char *value_name;
+    const int value_count;
     arg_reqs_t value_mode;
 
     arg_fn operation;
