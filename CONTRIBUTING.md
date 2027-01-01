@@ -24,7 +24,7 @@ Open an issue before you write a bigger feature, so nobody works for nothing. Fo
 1. Fork the repository and make a branch.
 2. Install the dependencies, see [Build from source](README.md#build-from-source).
 3. Write your change and follow [CODE_RULES.md](CODE_RULES.md).
-4. Add or change a test in `tests/` if the behavior changes.
+4. If you change `--overwrite`, `--clone` or `--flash-iso`, add or change a test in `tests/`. The other options have no tests.
 5. Run `make` and `make test`. Both have to work without errors or new warnings.
 6. Open a pull request, say what it changes and why.
 
@@ -32,7 +32,7 @@ Keep a pull request to one topic. Two small ones are easier to review than one b
 
 ## Testing
 
-`make test` only uses fake drives and needs no root, so it can't touch your real disks.
+`make test` checks `--overwrite`, `--clone` and `--flash-iso`. It only uses fake drives and needs no root, so it can't touch your real disks.
 
 If you try `--overwrite`, `--clone` or `--flash-iso` for real, use a disk you don't need. Check the name with `sectrc --list` first, and don't use `-y`.
 

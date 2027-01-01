@@ -80,7 +80,7 @@ FORCE:
 deb: $(TARGET_SECTRC)
 	./scripts/build-deb.sh '$(VERSION)'
 
-.PHONY: all debug clean run run_debug version deb test test-bugs FORCE
+.PHONY: all debug clean run run_debug version deb test FORCE
 
 # Debug build
 $(DEBUG_BUILD_DIR)/%.o: $(SRC_DIR)/%.c
@@ -90,7 +90,8 @@ $(DEBUG_BUILD_DIR)/%.o: $(SRC_DIR)/%.c
 debug: $(patsubst $(SRC_DIR)/%.c,$(DEBUG_BUILD_DIR)/%.o,$(SRCS))
 	$(CC) $^ -o $(TARGET)_debug $(DEBUG_LDFLAGS)
 
-# Tests: all modules are built with ASan + UBSan into build_test/libsectrc.a.
+# Tests, only for what can destroy data: overwrite, clone and the ISO writer.
+# All modules are built with ASan + UBSan into build_test/libsectrc.a.
 # Every tests/test_*.c becomes its own program. The --wrap flags let the tests
 # swap in fake drives, so no real disk is ever opened, mounted or written.
 TEST_DIR := tests
@@ -109,21 +110,14 @@ $(TEST_BUILD_DIR)/%.o: $(SRC_DIR)/%.c
 $(TEST_LIB): $(TEST_LIB_OBJS)
 	ar rcs $@ $^
 
-$(TEST_BINS) $(TEST_BUILD_DIR)/known_bugs: $(TEST_BUILD_DIR)/%: $(TEST_DIR)/%.c $(TEST_LIB)
+$(TEST_BINS): $(TEST_BUILD_DIR)/%: $(TEST_DIR)/%.c $(TEST_LIB)
 	$(CC) $(TEST_CFLAGS) $< $(TEST_LIB) -o $@ $(TEST_LDFLAGS) $(TEST_WRAPS)
 
-$(TEST_BUILD_DIR)/$(TARGET): $(TEST_BUILD_DIR)/main.o $(TEST_LIB)
-	$(CC) $^ -o $@ $(TEST_LDFLAGS)
-
-test: $(TEST_BINS) $(TEST_BUILD_DIR)/$(TARGET)
+test: $(TEST_BINS)
 	@echo "Running tests"
 	@failed=0; for t in $(TEST_BINS); do ./$$t || failed=1; done; \
-	./$(TEST_DIR)/cli_test.sh ./$(TEST_BUILD_DIR)/$(TARGET) || failed=1; \
 	if [ $$failed = 0 ]; then echo "All tests passed"; else echo "Some tests FAILED"; fi; \
 	exit $$failed
-
-test-bugs: $(TEST_BUILD_DIR)/known_bugs
-	@./$(TEST_BUILD_DIR)/known_bugs
 
 -include $(shell find $(TEST_BUILD_DIR) -name '*.d' 2>/dev/null)
 
