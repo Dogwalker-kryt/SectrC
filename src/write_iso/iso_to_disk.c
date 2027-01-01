@@ -112,27 +112,32 @@ static bool iso_fits(uint64_t iso_size, uint64_t disk_size) {
  * @return bool 
  */
 static bool verify(fd_t iso, fd_t disk, uint64_t size, uint64_t *bad_at) {
+    bool res = false;
     uint8_t *a = calloc(ISO_BUFFER_SIZE, sizeof(uint8_t));
     uint8_t *b = calloc(ISO_BUFFER_SIZE, sizeof(uint8_t));
-    if (unlikely(!a || !b)) return false;
+    if (unlikely(!a || !b)) goto _Liso_verify_exit;
 
     for (uint64_t pos = 0; pos < size;) {
         const size_t n = (size_t)MIN((uint64_t)ISO_BUFFER_SIZE, size - pos);
         
         if (pread(iso, a, n, (off_t)pos) != (ssize_t)n || pread(disk, b, n, (off_t)pos) != (ssize_t)n) {
             *bad_at = pos;
-            return false;
+            goto _Liso_verify_exit;
         }
         
         if (memcmp(a, b, n) != 0) {
             *bad_at = pos;
-            return false;
+            goto _Liso_verify_exit;
         }
         
         pos += n;
     }
 
-    return true;
+    res = true;
+
+_Liso_verify_exit:
+    free(a); free(b);
+    return res;
 }
 
 

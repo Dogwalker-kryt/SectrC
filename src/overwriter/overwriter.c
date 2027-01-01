@@ -55,6 +55,13 @@ static const support_t *check_support(const char *queue_disk_name, support_t *su
 }
 
 #define ZERO_CHECK_READ_BUFF_SIZE (uint64_t)(1024 * 1024)
+/**
+ * @brief checks the disk/file aka %fd if its from 0 to %size is all zero's
+ * 
+ * @param fd 
+ * @param size 
+ * @return om_result_t (sets ERR)
+ */
 static om_result_t check_zero(fd_t fd, uint64_t size) {
     if (ioctl(fd, BLKFLSBUF) != 0) {
         ERR(ERRC_IOError, NULL, "Failed to clear the disk cache before checking; %s", strerror(errno));
@@ -98,6 +105,13 @@ out:
     return result;
 }
 
+/**
+ * @brief 
+ * 
+ * @param fd 
+ * @param size 
+ * @return om_result_t (sets ERR)
+ */
 static om_result_t om_perform_secure_discard(int32_t fd, uint64_t size) {
     uint64_t range[2] = {0, size};
 
@@ -113,6 +127,13 @@ static om_result_t om_perform_secure_discard(int32_t fd, uint64_t size) {
     return OM_FAILED;
 }
 
+/**
+ * @brief 
+ * 
+ * @param fd 
+ * @param size 
+ * @return om_result_t (sets ERR)
+ */
 static om_result_t om_perform_discard(int32_t fd, uint64_t size) {
     uint64_t range[2] = {0, size};
 
@@ -140,6 +161,8 @@ static bool use_direct_io(fd_t fd) {
  * @brief Writes zeros to the whole drive and reads every 64 MiB back to check them, before it goes on.
  *
  * O_DIRECT skips the page cache, so the check sees the disk and not the zeros in the RAM.
+ * 
+ * @returns bool (sets ERR)
  */
 static bool om_perform_zeroout(int32_t fd, uint64_t size) {
     bool result = false;
@@ -236,6 +259,8 @@ typedef struct {
 
 /**
  * @brief Reads where the partitions are (in bytes) from the table on the disk. Without a readable table there are none.
+ * 
+ * @returns size_t (sets ERR)
  */
 static size_t find_partitions(fd_t fd, disk_range_t ranges[GPT_MAX_PARTS]) {
     uint8_t pt_entry[PT_SIZE];
@@ -261,6 +286,22 @@ static size_t find_partitions(fd_t fd, disk_range_t ranges[GPT_MAX_PARTS]) {
     return count;
 }
 
+/**
+ * @brief Overwrites a byte range with zeros, flushes it, and reads it back to verify it.
+ *
+ * Short reads and writes are continued, and calls interrupted by a signal (EINTR) are retried.
+ * On failure, the range may already be partially overwritten.
+ *
+ * @param fd Open file descriptor of the drive, readable and writable
+ * @param zeros Zero-filled buffer of at least @p len bytes
+ * @param read_buffer Scratch buffer of at least @p len bytes, its contents are overwritten
+ * @param start Absolute offset of the first byte to clear
+ * @param len Number of bytes to clear
+ * @return true if the whole range was written, flushed and verified as zero, false otherwise (sets ERR)
+ *
+ * @note The read only verifies the physical medium if @p fd bypasses the page cache (e.g. O_DIRECT).
+ *       With O_DIRECT, both buffers, @p start and @p len must be suitably aligned.
+ */
 static bool clear_range(fd_t fd, const uint8_t *zeros, uint8_t *read_buffer, uint64_t start, size_t len) {
     for (size_t done = 0; done < len;) {
         const ssize_t put = pwrite(fd, zeros, len - done, (off_t)(start + done));
@@ -295,6 +336,8 @@ static bool clear_range(fd_t fd, const uint8_t *zeros, uint8_t *read_buffer, uin
 
 /**
  * @brief Clears the first and last 1 MiB, that is where partition tables and filesystems have their signatures.
+ * 
+ * @note sets ERR throw clear_range() calls
  */
 static bool clear_ends(fd_t fd, const uint8_t *zeros, uint8_t *read_buffer, uint64_t start, uint64_t size) {
     const size_t len = (size_t)MIN((uint64_t)_1MiB, size);
@@ -305,6 +348,8 @@ static bool clear_ends(fd_t fd, const uint8_t *zeros, uint8_t *read_buffer, uint
  * @brief Clears only the ends of the disk and of every partition on it. The files in between can still be recovered.
  *
  * The table is read before it gets cleared, and before O_DIRECT, because the PT reader uses unaligned buffers.
+ * 
+ * @note sets ERR throw clear_end() calls 
  */
 static bool fast_erase(fd_t fd, uint64_t size, bool whole_disk) {
     bool result = false;
@@ -376,7 +421,6 @@ bool disk_overwrite(const char *disk_name) {
     const int32_t fd = open_disk(device_path, DISK_WRITE);
     if (fd < 0) {
         vec_free(&vec);
-        ERR(ERRC_IOError, NULL, "Failed to open %s, for overwriting", disk_name);
         return false;
     }
 
