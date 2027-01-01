@@ -69,11 +69,19 @@ uint8_t parse_args(int argc, char *const argv[], const args_t *arg_arr, size_t a
                 return set_parse_error("Missing value for option: '%s'", token);
             }
 
+            if (arg->value_count == CURRENT_MAX_ARG_VALUES_PER_OP && !argv[i + CURRENT_MAX_ARG_VALUES_PER_OP]) {
+                return set_parse_error("Missing 2nd value for option: '%s'", token);
+            }
+
             for (int j = 0; j < (int)MIN(arg->value_count, CURRENT_MAX_ARG_VALUES_PER_OP); ++j) {
                 values[j] = argv[++i];
             }
 
         } else if (arg->value_mode == ARG_REQ_OPTIONAL_VALUE && !value && i + 1 < argc && !looks_like_option(argv[i + 1])) {
+
+            if (arg->value_count == CURRENT_MAX_ARG_VALUES_PER_OP && !argv[i + CURRENT_MAX_ARG_VALUES_PER_OP]) {
+                return set_parse_error("Missing 2nd value for option: '%s'", token);
+            }
 
             for (int j = 0; j < (int)MIN(arg->value_count, CURRENT_MAX_ARG_VALUES_PER_OP); ++j) {
                 values[j] = argv[++i + j];
